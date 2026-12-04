@@ -94,8 +94,15 @@
       color: #fff;
     }
 
-    .view { display: none; }
+    .view {
+      display: none;
+      animation: viewIn 0.18s cubic-bezier(0.22, 1, 0.36, 1);
+    }
     .view.active { display: block; }
+    @keyframes viewIn {
+      from { opacity: 0; transform: translate3d(0, 6px, 0); }
+      to { opacity: 1; transform: translate3d(0, 0, 0); }
+    }
 
     .card {
       background: var(--card);
@@ -185,8 +192,9 @@
       gap: 6px;
       padding: 7px 12px;
       text-decoration: none;
+      transition: transform 0.12s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.12s ease;
     }
-    .btn:active { transform: scale(0.98); }
+    .btn:active { transform: scale(0.95); }
     .btn:disabled { opacity: 0.45; cursor: not-allowed; }
     .btn-sm { min-height: 29px; font-size: 11.5px; padding: 4px 9px; border-radius: 8px; flex: 0 0 auto; }
     .btn-primary { background: linear-gradient(135deg, var(--accent), #ff5c7c); color: #fff; }
@@ -232,7 +240,10 @@
       border: 1px solid var(--card-border);
       border-radius: 12px;
       padding: 8px 10px;
+      contain: layout style;
+      transition: transform 0.14s cubic-bezier(0.22, 1, 0.36, 1);
     }
+    .item:active { transform: scale(0.985); }
     .thumb {
       width: 46px;
       height: 62px;
@@ -313,15 +324,23 @@
       margin: 10px auto;
     }
 
-    /* TikTok-style Vertical Scroll Feed */
+    /* TikTok-style 120Hz GPU-accelerated Vertical Scroll Feed */
     .feed-modal {
-      display: none;
       position: fixed;
       inset: 0;
       z-index: 999;
       background: #000;
+      opacity: 0;
+      pointer-events: none;
+      transform: translate3d(0, 100%, 0);
+      transition: transform 0.24s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.2s ease;
+      will-change: transform, opacity;
     }
-    .feed-modal.open { display: block; }
+    .feed-modal.open {
+      opacity: 1;
+      pointer-events: auto;
+      transform: translate3d(0, 0, 0);
+    }
     .feed-topbar {
       position: fixed;
       top: 0;
@@ -350,7 +369,10 @@
       width: 100%;
       overflow-y: scroll;
       scroll-snap-type: y mandatory;
+      overscroll-behavior-y: contain;
+      touch-action: pan-y;
       -webkit-overflow-scrolling: touch;
+      will-change: scroll-position;
       scrollbar-width: none;
     }
     .feed-scroll::-webkit-scrollbar { display: none; }
@@ -365,6 +387,8 @@
       justify-content: center;
       background: #000;
       overflow: hidden;
+      contain: layout paint style;
+      transform: translateZ(0);
     }
     .feed-slide video {
       width: 100%;
@@ -372,6 +396,7 @@
       max-width: 520px;
       object-fit: contain;
       background: #000;
+      transform: translateZ(0);
     }
     .feed-pause-badge {
       position: absolute;
@@ -383,9 +408,13 @@
       font-weight: 700;
       font-size: 13px;
       opacity: 0;
-      transition: opacity 0.15s ease;
+      transform: scale(0.85);
+      transition: opacity 0.14s ease, transform 0.14s cubic-bezier(0.22, 1, 0.36, 1);
     }
-    .feed-pause-badge.visible { opacity: 1; }
+    .feed-pause-badge.visible {
+      opacity: 1;
+      transform: scale(1);
+    }
     .feed-overlay {
       position: absolute;
       left: 0;
@@ -1046,9 +1075,9 @@
       activeFeedIdx = centerIdx;
       feedCounter.textContent = `${centerIdx + 1} / ${filteredItems.length}`;
       for (const existingIdx of [...activeBlobUrls.keys()]) {
-        if (Math.abs(existingIdx - centerIdx) > 1) releaseBlobUrl(existingIdx);
+        if (Math.abs(existingIdx - centerIdx) > 2) releaseBlobUrl(existingIdx);
       }
-      for (let offset = -1; offset <= 1; offset++) {
+      for (let offset = -2; offset <= 2; offset++) {
         const neighbor = centerIdx + offset;
         if (neighbor >= 0 && neighbor < filteredItems.length) ensureSlideVideo(neighbor);
       }
@@ -1082,7 +1111,7 @@
         slide.className = "feed-slide";
         slide.dataset.idx = String(idx);
         slide.innerHTML = `
-          <video playsinline loop preload="metadata"></video>
+          <video playsinline loop preload="auto"></video>
           <div class="feed-pause-badge">Paused</div>
           <div class="feed-overlay">
             <div class="feed-meta">
@@ -1149,15 +1178,17 @@
     }
 
     function closeFeed() {
+      feedModal.classList.remove("open");
+      document.body.style.overflow = "";
       if (feedObserver) {
         feedObserver.disconnect();
         feedObserver = null;
       }
-      for (const idx of [...activeBlobUrls.keys()]) releaseBlobUrl(idx);
-      feedScroll.innerHTML = "";
-      feedModal.classList.remove("open");
-      document.body.style.overflow = "";
-      refreshLibrary();
+      setTimeout(() => {
+        for (const idx of [...activeBlobUrls.keys()]) releaseBlobUrl(idx);
+        feedScroll.innerHTML = "";
+        refreshLibrary();
+      }, 240);
     }
 
     muteToggleBtn.addEventListener("click", () => {
