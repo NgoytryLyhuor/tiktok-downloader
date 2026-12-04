@@ -231,6 +231,95 @@
       align-items: center;
     }
 
+    .avatar-btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      background: none;
+      border: none;
+      padding: 0;
+      color: inherit;
+      font: inherit;
+      cursor: pointer;
+      text-align: left;
+    }
+    .avatar-img {
+      width: 22px;
+      height: 22px;
+      border-radius: 50%;
+      object-fit: cover;
+      border: 1px solid rgba(255, 255, 255, 0.25);
+      background: #1d2334;
+      flex-shrink: 0;
+    }
+    .avatar-img.lg { width: 28px; height: 28px; }
+    .avatar-fallback {
+      width: 22px;
+      height: 22px;
+      border-radius: 50%;
+      background: linear-gradient(135deg, var(--accent), var(--accent-2));
+      color: #fff;
+      font-size: 11px;
+      font-weight: 800;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+    }
+    .avatar-fallback.lg { width: 28px; height: 28px; font-size: 13px; }
+
+    /* Offline Profile Popup Modal */
+    .profile-modal {
+      position: fixed;
+      inset: 0;
+      z-index: 1010;
+      background: rgba(5, 7, 12, 0.85);
+      backdrop-filter: blur(8px);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 18px;
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.18s ease;
+    }
+    .profile-modal.open { opacity: 1; pointer-events: auto; }
+    .profile-box {
+      width: 100%;
+      max-width: 310px;
+      background: var(--card);
+      border: 1px solid var(--card-border);
+      border-radius: 18px;
+      padding: 18px 16px;
+      text-align: center;
+      transform: scale(0.92);
+      transition: transform 0.2s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+    .profile-modal.open .profile-box { transform: scale(1); }
+    .profile-pic {
+      width: 136px;
+      height: 136px;
+      border-radius: 50%;
+      object-fit: cover;
+      border: 2px solid var(--accent-2);
+      background: #0c0f18;
+      margin: 0 auto 10px;
+      display: block;
+    }
+    .profile-pic-fallback {
+      width: 136px;
+      height: 136px;
+      border-radius: 50%;
+      background: linear-gradient(135deg, var(--accent), var(--accent-2));
+      color: #fff;
+      font-size: 48px;
+      font-weight: 800;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      margin: 0 auto 10px;
+    }
+
     .results { display: grid; grid-template-columns: 1fr; gap: 8px; }
     .item {
       display: flex;
@@ -620,6 +709,20 @@
     </div>
   </div>
 
+  <!-- OFFLINE CREATOR PROFILE POPUP -->
+  <div id="profileModal" class="profile-modal">
+    <div class="profile-box">
+      <div id="profilePicWrap"></div>
+      <strong id="profileNick" style="font-size:16px;display:block;">Creator</strong>
+      <div id="profileHandle" class="subtitle" style="margin-top:2px;">@user</div>
+      <div id="profileCount" class="subtitle" style="margin-top:6px;">0 saved video(s)</div>
+      <div class="btn-row" style="margin-top:12px;">
+        <button id="profileFilterBtn" class="btn btn-cyan btn-sm" style="flex:1;">View Their Videos</button>
+        <button id="profileCloseBtn" class="btn btn-secondary btn-sm">Close</button>
+      </div>
+    </div>
+  </div>
+
   <!-- TIKTOK-STYLE VERTICAL SCROLL OFFLINE FEED -->
   <div id="feedModal" class="feed-modal">
     <div class="feed-topbar">
@@ -953,9 +1056,18 @@
         const res = await fetch(buildDownloadHref(item));
         if (!res.ok) throw new Error("Download failed");
         const blob = await res.blob();
+        let avatarBlob = null;
+        if (item.avatar) {
+          try {
+            const avRes = await fetch(`/api/download?url=${encodeURIComponent(item.avatar)}&filename=avatar.jpg`);
+            if (avRes.ok) avatarBlob = await avRes.blob();
+          } catch {}
+        }
         await saveVideo({
           id: item.id,
           author: item.author,
+          nickname: item.nickname || item.author,
+          avatarBlob,
           title: item.title,
           cover: item.cover,
           quality: item.quality,
@@ -1060,6 +1172,61 @@
     const feedCounter = document.getElementById("feedCounter");
     const muteToggleBtn = document.getElementById("muteToggleBtn");
     const closeFeedBtn = document.getElementById("closeFeedBtn");
+    const profileModal = document.getElementById("profileModal");
+    const profilePicWrap = document.getElementById("profilePicWrap");
+    const profileNick = document.getElementById("profileNick");
+    const profileHandle = document.getElementById("profileHandle");
+    const profileCount = document.getElementById("profileCount");
+    const profileFilterBtn = document.getElementById("profileFilterBtn");
+    const profileCloseBtn = document.getElementById("profileCloseBtn");
+
+    let activeProfileUrl = null;
+    let activeProfileAuthor = "";
+
+    function getAvatarHtml(item, large = false) {
+      const cls = large ? "lg" : "";
+      if (item.avatarBlob) {
+        const url = URL.createObjectURL(item.avatarBlob);
+        return `<img class="avatar-img ${cls}" src="${url}" alt="" />`;
+      }
+      const letter = escapeHtml((item.author || "T").replace(/^@/, "").charAt(0).toUpperCase() || "T");
+      return `<span class="avatar-fallback ${cls}">${letter}</span>`;
+    }
+
+    function openProfilePopup(item) {
+      if (activeProfileUrl) {
+        URL.revokeObjectURL(activeProfileUrl);
+        activeProfileUrl = null;
+      }
+      activeProfileAuthor = item.author || "";
+      if (item.avatarBlob) {
+        activeProfileUrl = URL.createObjectURL(item.avatarBlob);
+        profilePicWrap.innerHTML = `<img class="profile-pic" src="${activeProfileUrl}" alt="" />`;
+      } else {
+        const letter = escapeHtml((item.author || "T").replace(/^@/, "").charAt(0).toUpperCase() || "T");
+        profilePicWrap.innerHTML = `<div class="profile-pic-fallback">${letter}</div>`;
+      }
+      profileNick.textContent = item.nickname || item.author || "Creator";
+      profileHandle.textContent = item.author || "";
+      const count = allLibraryItems.filter(it => it.author === item.author).length;
+      profileCount.textContent = `${count} saved video${count === 1 ? "" : "s"} offline`;
+      profileModal.classList.add("open");
+    }
+
+    function closeProfilePopup() {
+      profileModal.classList.remove("open");
+    }
+
+    profileCloseBtn.addEventListener("click", closeProfilePopup);
+    profileModal.addEventListener("click", (e) => {
+      if (e.target === profileModal) closeProfilePopup();
+    });
+    profileFilterBtn.addEventListener("click", () => {
+      closeProfilePopup();
+      if (feedModal.classList.contains("open")) closeFeed();
+      searchInput.value = activeProfileAuthor;
+      applyLibraryFilters();
+    });
 
     let allLibraryItems = [];
     let filteredItems = [];
@@ -1141,7 +1308,10 @@
           <div class="feed-overlay">
             <div class="feed-meta">
               <div class="feed-author">
-                <span>${escapeHtml(item.author)}</span>
+                <button class="avatar-btn" data-feed-profile="${idx}">
+                  ${getAvatarHtml(item, true)}
+                  <span>${escapeHtml(item.author)}</span>
+                </button>
                 <span class="q-badge">${escapeHtml(item.quality || "HD")}</span>
               </div>
               <div class="feed-caption">${escapeHtml(item.title)}</div>
@@ -1162,6 +1332,11 @@
             video.pause();
             badge.classList.add("visible");
           }
+        });
+
+        slide.querySelector(`[data-feed-profile="${idx}"]`).addEventListener("click", (e) => {
+          e.stopPropagation();
+          openProfilePopup(item);
         });
 
         slide.querySelector(`[data-feed-fav="${idx}"]`).addEventListener("click", async (e) => {
@@ -1259,7 +1434,10 @@
           ${item.cover ? `<img class="thumb" src="${item.cover}" alt="" loading="lazy" />` : ""}
           <div class="item-info">
             <div class="item-author">
-              <span>${escapeHtml(item.author)}</span>
+              <button class="avatar-btn" data-card-profile>
+                ${getAvatarHtml(item, false)}
+                <span>${escapeHtml(item.author)}</span>
+              </button>
               <span class="q-badge">${escapeHtml(item.quality || "HD")} • ${formatBytes(item.blob ? item.blob.size : 0)}</span>
             </div>
             <div class="item-title">${escapeHtml(item.title)}</div>
@@ -1271,6 +1449,7 @@
               <button class="btn btn-danger btn-sm" data-del title="Delete">✕</button>
             </div>
           </div>`;
+        card.querySelector("[data-card-profile]").addEventListener("click", () => openProfilePopup(item));
         card.querySelector("[data-play]").addEventListener("click", () => openFeed(idx));
         card.querySelector("[data-fav]").addEventListener("click", async () => {
           await updateVideoMeta(item.id, { favorite: !item.favorite });

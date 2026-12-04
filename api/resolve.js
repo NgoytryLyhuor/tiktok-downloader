@@ -44,6 +44,8 @@ export default async function handler(req, res) {
     }
 
     const author = (d.author && (d.author.unique_id || d.author.nickname)) || "tiktok";
+    const nickname = (d.author && d.author.nickname) || author;
+    const avatar = (d.author && d.author.avatar) || "";
     const safeAuthor = author.replace(/[^a-zA-Z0-9._-]/g, "_");
     const videoId = String(d.id || Date.now());
     const filename = `${safeAuthor}_${videoId}.mp4`;
@@ -53,6 +55,8 @@ export default async function handler(req, res) {
       id: videoId,
       title: d.title || "TikTok Video",
       author: `@${author}`,
+      nickname,
+      avatar,
       cover: d.cover || d.origin_cover || "",
       duration: d.duration || 0,
       quality: hdUrl ? "HD" : "SD",
