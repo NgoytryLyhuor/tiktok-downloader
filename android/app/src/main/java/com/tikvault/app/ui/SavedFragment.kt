@@ -122,7 +122,10 @@ class SavedFragment : Fragment() {
                         .show()
                 }
             },
-            onProfile = { item -> showProfilePopup(item) }
+            onProfile = { item -> showProfilePopup(item) },
+            onAvatar = { item ->
+                AvatarViewer.show(requireContext(), repo.avatarFile(item), item.nickname, item.author)
+            }
         )
 
         binding.savedRecycler.layoutManager = LinearLayoutManager(requireContext())
@@ -246,19 +249,27 @@ class SavedFragment : Fragment() {
     private fun showProfilePopup(item: VideoItem) {
         val dlgBinding = DialogProfileBinding.inflate(layoutInflater)
         val avFile = repo.avatarFile(item)
-        if (avFile != null && avFile.exists()) {
+        val hasAvatar = avFile != null && avFile.exists()
+        if (hasAvatar) {
             dlgBinding.dialogAvatar.load(avFile) { transformations(CircleCropTransformation()) }
         }
+        dlgBinding.dialogAvatarHint.visibility = if (hasAvatar) View.VISIBLE else View.GONE
         dlgBinding.dialogNickname.text = item.nickname
         dlgBinding.dialogHandle.text = item.author
         val count = activeItems.count { it.author == item.author }
         dlgBinding.dialogCount.text = "$count saved video(s) offline"
 
-        AlertDialog.Builder(requireContext())
+        val dialog = AlertDialog.Builder(requireContext())
             .setView(dlgBinding.root)
             .setPositiveButton("View Their Videos") { _, _ -> setAuthorFilter(item.author) }
             .setNegativeButton("Close", null)
             .show()
+
+        dlgBinding.dialogAvatar.setOnClickListener {
+            if (!hasAvatar) return@setOnClickListener
+            dialog.dismiss()
+            AvatarViewer.show(requireContext(), avFile, item.nickname, item.author)
+        }
     }
 
     override fun onDestroyView() {

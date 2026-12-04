@@ -12,7 +12,19 @@
         android:layout_width="120dp"
         android:layout_height="120dp"
         android:background="@color/bg_dark"
+        android:clickable="true"
+        android:contentDescription="Creator profile photo"
+        android:focusable="true"
         android:scaleType="centerCrop" />
+
+    <TextView
+        android:id="@+id/dialogAvatarHint"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="6dp"
+        android:text="Tap photo to enlarge"
+        android:textColor="@color/text_muted"
+        android:textSize="10.5sp" />
 
     <TextView
         android:id="@+id/dialogNickname"

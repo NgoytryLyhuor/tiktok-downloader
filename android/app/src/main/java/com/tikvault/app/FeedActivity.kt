@@ -24,6 +24,7 @@ import com.tikvault.app.data.VideoItem
 import com.tikvault.app.databinding.ActivityFeedBinding
 import com.tikvault.app.databinding.DialogProfileBinding
 import com.tikvault.app.databinding.ItemFeedSlideBinding
+import com.tikvault.app.ui.AvatarViewer
 
 class FeedActivity : AppCompatActivity() {
 
@@ -153,18 +154,34 @@ class FeedActivity : AppCompatActivity() {
     private fun showProfilePopup(item: VideoItem) {
         val dlg = DialogProfileBinding.inflate(layoutInflater)
         val avFile = repo.avatarFile(item)
-        if (avFile != null && avFile.exists()) {
+        val hasAvatar = avFile != null && avFile.exists()
+        if (hasAvatar) {
             dlg.dialogAvatar.load(avFile) { transformations(CircleCropTransformation()) }
         }
+        dlg.dialogAvatarHint.visibility = if (hasAvatar) View.VISIBLE else View.GONE
         dlg.dialogNickname.text = item.nickname
         dlg.dialogHandle.text = item.author
         val count = items.count { it.author == item.author }
         dlg.dialogCount.text = "$count video(s) in current feed"
 
-        AlertDialog.Builder(this)
+        val dialog = AlertDialog.Builder(this)
             .setView(dlg.root)
             .setNegativeButton("Close", null)
             .show()
+
+        dlg.dialogAvatar.setOnClickListener {
+            if (!hasAvatar) return@setOnClickListener
+            dialog.dismiss()
+            showAvatarViewer(item)
+        }
+    }
+
+    private fun showAvatarViewer(item: VideoItem) {
+        val wasPlaying = player.isPlaying
+        if (wasPlaying) player.pause()
+        AvatarViewer.show(this, repo.avatarFile(item), item.nickname, item.author) {
+            if (wasPlaying) player.play()
+        }
     }
 
     override fun onDestroy() {
@@ -191,8 +208,10 @@ class FeedActivity : AppCompatActivity() {
             val avFile = repo.avatarFile(item)
             if (avFile != null && avFile.exists()) {
                 b.feedAvatar.load(avFile) { transformations(CircleCropTransformation()) }
+                b.feedAvatar.setOnClickListener { showAvatarViewer(item) }
             } else {
                 b.feedAvatar.setImageResource(android.R.drawable.sym_def_app_icon)
+                b.feedAvatar.setOnClickListener { showProfilePopup(item) }
             }
 
             b.feedAuthorRow.setOnClickListener { showProfilePopup(item) }

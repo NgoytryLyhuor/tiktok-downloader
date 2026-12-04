@@ -16,7 +16,8 @@ class VideoAdapter(
     private val onPlayOrRestore: (Int, VideoItem) -> Unit,
     private val onFav: (VideoItem) -> Unit,
     private val onDelete: (VideoItem) -> Unit,
-    private val onProfile: (VideoItem) -> Unit
+    private val onProfile: (VideoItem) -> Unit,
+    private val onAvatar: (VideoItem) -> Unit
 ) : RecyclerView.Adapter<VideoAdapter.VH>() {
 
     private var items: List<VideoItem> = emptyList()
@@ -60,11 +61,12 @@ class VideoAdapter(
             b.cardAvatar.load(avFile) {
                 transformations(CircleCropTransformation())
             }
+            b.cardAvatar.setOnClickListener { onAvatar(item) }
         } else {
             b.cardAvatar.setImageResource(android.R.drawable.sym_def_app_icon)
+            b.cardAvatar.setOnClickListener { onProfile(item) }
         }
 
-        b.cardAvatar.setOnClickListener { onProfile(item) }
         b.cardAuthor.setOnClickListener { onProfile(item) }
         b.cardPrimaryBtn.setOnClickListener { onPlayOrRestore(position, item) }
         b.cardFavBtn.setOnClickListener { onFav(item) }
