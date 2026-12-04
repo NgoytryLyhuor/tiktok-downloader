@@ -631,6 +631,37 @@
       gap: 6px;
       flex-shrink: 0;
     }
+    .feed-seek-wrap {
+      position: absolute;
+      left: 0;
+      right: 0;
+      bottom: calc(4px + env(safe-area-inset-bottom));
+      max-width: 520px;
+      margin: 0 auto;
+      padding: 6px 12px;
+      z-index: 1002;
+    }
+    .feed-seek {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 100%;
+      height: 3px;
+      border-radius: 999px;
+      background: linear-gradient(to right, var(--accent) var(--seek-pct, 0%), rgba(255, 255, 255, 0.25) var(--seek-pct, 0%));
+      outline: none;
+      cursor: pointer;
+      transition: height 0.12s ease;
+    }
+    .feed-seek:active { height: 6px; }
+    .feed-seek::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 10px;
+      height: 10px;
+      border-radius: 50%;
+      background: #fff;
+      box-shadow: 0 0 6px rgba(0, 0, 0, 0.6);
+    }
   </style>
 </head>
 <body>
@@ -705,7 +736,10 @@
             </div>
             <div style="display:flex;gap:5px;flex-wrap:wrap;">
               <button id="watchFeedBtn" class="btn btn-cyan btn-sm">Watch Feed</button>
+              <button id="backupBtn" class="btn btn-secondary btn-sm">Backup</button>
+              <button id="restoreBtn" class="btn btn-secondary btn-sm">Restore</button>
               <button id="clearLibBtn" class="btn btn-danger btn-sm">Clear</button>
+              <input id="restoreFileInput" type="file" accept=".zip" hidden />
             </div>
           </div>
 
@@ -725,7 +759,7 @@
         <strong style="font-size:14px;display:block;margin-bottom:8px;">Planned Next (Roadmap)</strong>
         <ul class="cl-list">
           <li><strong>Retry Failed</strong> — One-tap button to re-fetch any failed links from a batch.</li>
-          <li><strong>Vault Backup / Restore</strong> — Export and import your saved library across devices.</li>
+          <li><strong>Shuffle &amp; Auto-Next</strong> — Randomized playback and auto-scroll in Watch Feed.</li>
         </ul>
       </div>
 
@@ -733,7 +767,15 @@
         <strong style="font-size:14px;display:block;margin-bottom:10px;">Version History</strong>
 
         <div class="cl-entry latest">
-          <div class="cl-ver"><span>v1.15</span><span class="q-badge">Latest</span></div>
+          <div class="cl-ver"><span>v1.16</span><span class="q-badge">Latest</span></div>
+          <ul class="cl-list">
+            <li>Added thin TikTok-style <strong>Seek Bar</strong> at the bottom of Watch Feed to scrub forward/back.</li>
+            <li>Added <strong>Vault Backup &amp; Restore</strong> (export/import your saved videos &amp; avatars as a <code>.zip</code>).</li>
+          </ul>
+        </div>
+
+        <div class="cl-entry">
+          <div class="cl-ver"><span>v1.15</span><span class="folder-badge">4294d31</span></div>
           <ul class="cl-list">
             <li>Added <strong>Keep Screen Awake</strong> (Screen Wake Lock) automatically while fetching &amp; saving batches.</li>
           </ul>
@@ -1213,6 +1255,9 @@
     const libraryList = document.getElementById("libraryList");
     const storageInfo = document.getElementById("storageInfo");
     const watchFeedBtn = document.getElementById("watchFeedBtn");
+    const backupBtn = document.getElementById("backupBtn");
+    const restoreBtn = document.getElementById("restoreBtn");
+    const restoreFileInput = document.getElementById("restoreFileInput");
     const clearLibBtn = document.getElementById("clearLibBtn");
     const searchInput = document.getElementById("searchInput");
     const favFilterBtn = document.getElementById("favFilterBtn");
@@ -1430,10 +1475,40 @@
               </div>
               <div class="feed-caption">${escapeHtml(item.title)}</div>
             </div>
+          </div>
+          <div class="feed-seek-wrap">
+            <input class="feed-seek" type="range" min="0" max="1000" value="0" />
           </div>`;
 
         const video = slide.querySelector("video");
         const badge = slide.querySelector(".feed-pause-badge");
+        const seekBar = slide.querySelector(".feed-seek");
+        let isSeeking = false;
+
+        video.addEventListener("timeupdate", () => {
+          if (isSeeking || !video.duration) return;
+          const pct = (video.currentTime / video.duration) * 100;
+          seekBar.value = String(Math.round(pct * 10));
+          seekBar.style.setProperty("--seek-pct", `${pct.toFixed(1)}%`);
+        });
+
+        ["pointerdown", "touchstart", "click"].forEach((evt) => {
+          seekBar.addEventListener(evt, (e) => e.stopPropagation(), { passive: true });
+        });
+        seekBar.addEventListener("input", (e) => {
+          e.stopPropagation();
+          isSeeking = true;
+          const pct = Number(seekBar.value) / 10;
+          seekBar.style.setProperty("--seek-pct", `${pct.toFixed(1)}%`);
+          if (video.duration) {
+            video.currentTime = (pct / 100) * video.duration;
+          }
+        });
+        seekBar.addEventListener("change", (e) => {
+          e.stopPropagation();
+          isSeeking = false;
+        });
+
         let lastTapTime = 0;
         let singleTapTimer = null;
 
@@ -1713,6 +1788,113 @@
       }
       trashFilterBtn.classList.toggle("active", trashMode);
       applyLibraryFilters();
+    });
+
+    backupBtn.addEventListener("click", async () => {
+      if (allLibraryItems.length === 0) {
+        alert("No saved videos to backup.");
+        return;
+      }
+      if (typeof JSZip === "undefined") {
+        alert("Backup library is still loading. Try again in a moment.");
+        return;
+      }
+      backupBtn.disabled = true;
+      const orig = backupBtn.textContent;
+      try {
+        const zip = new JSZip();
+        const manifest = [];
+        for (let i = 0; i < allLibraryItems.length; i++) {
+          const it = allLibraryItems[i];
+          backupBtn.textContent = `Packing ${i + 1}/${allLibraryItems.length}...`;
+          const vName = it.filename || `${it.id}.mp4`;
+          zip.file(`videos/${vName}`, it.blob);
+          let avatarFile = null;
+          if (it.avatarBlob) {
+            avatarFile = `${it.id}.jpg`;
+            zip.file(`avatars/${avatarFile}`, it.avatarBlob);
+          }
+          manifest.push({
+            id: it.id,
+            author: it.author,
+            nickname: it.nickname || it.author,
+            avatar: it.avatar || "",
+            avatarFile,
+            sourceUrl: it.sourceUrl || "",
+            title: it.title,
+            cover: it.cover || "",
+            quality: it.quality || "HD",
+            favorite: Boolean(it.favorite),
+            savedAt: it.savedAt || Date.now(),
+            filename: vName,
+          });
+        }
+        zip.file("manifest.json", JSON.stringify(manifest, null, 2));
+        backupBtn.textContent = "Creating ZIP...";
+        const blob = await zip.generateAsync({ type: "blob" });
+        const a = document.createElement("a");
+        a.href = URL.createObjectURL(blob);
+        const dateStr = new Date().toISOString().slice(0, 10);
+        a.download = `tikvault_backup_${dateStr}.zip`;
+        document.body.appendChild(a);
+        a.click();
+        a.remove();
+      } catch (err) {
+        alert("Backup failed: " + (err && err.message ? err.message : "Unknown error"));
+      } finally {
+        backupBtn.textContent = orig;
+        backupBtn.disabled = false;
+      }
+    });
+
+    restoreBtn.addEventListener("click", () => restoreFileInput.click());
+
+    restoreFileInput.addEventListener("change", async () => {
+      const file = restoreFileInput.files && restoreFileInput.files[0];
+      restoreFileInput.value = "";
+      if (!file) return;
+      if (typeof JSZip === "undefined") {
+        alert("Restore library is still loading. Try again in a moment.");
+        return;
+      }
+      restoreBtn.disabled = true;
+      const orig = restoreBtn.textContent;
+      try {
+        restoreBtn.textContent = "Reading...";
+        const zip = await JSZip.loadAsync(file);
+        const manifestFile = zip.file("manifest.json");
+        if (!manifestFile) throw new Error("Invalid backup file (missing manifest.json)");
+        const manifest = JSON.parse(await manifestFile.async("string"));
+        const existingIds = await getSavedIdSet();
+        let restored = 0;
+
+        for (let i = 0; i < manifest.length; i++) {
+          const meta = manifest[i];
+          restoreBtn.textContent = `Restoring ${i + 1}/${manifest.length}...`;
+          if (existingIds.has(String(meta.id))) continue;
+          const vEntry = zip.file(`videos/${meta.filename}`);
+          if (!vEntry) continue;
+          const blob = await vEntry.async("blob");
+          let avatarBlob = null;
+          if (meta.avatarFile && zip.file(`avatars/${meta.avatarFile}`)) {
+            avatarBlob = await zip.file(`avatars/${meta.avatarFile}`).async("blob");
+          }
+          await saveVideo({
+            ...meta,
+            blob,
+            avatarBlob,
+            deletedAt: null,
+          });
+          restored++;
+        }
+        await refreshLibrary();
+        alert(`Restored ${restored} video(s) into Saved Library!`);
+      } catch (err) {
+        alert("Restore failed: " + (err && err.message ? err.message : "Invalid backup ZIP"));
+      } finally {
+        restoreBtn.textContent = orig;
+        restoreBtn.disabled = false;
+      }
     });
 
     clearLibBtn.addEventListener("click", async () => {
