@@ -1,0 +1,18 @@
+{
+  "name": "Private TikTok Downloader",
+  "short_name": "TikVault",
+  "description": "Private mobile-friendly TikTok downloader with offline in-app video library",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#0b0d14",
+  "theme_color": "#fe2c55",
+  "orientation": "portrait-primary",
+  "icons": [
+    {
+      "src": "/icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}

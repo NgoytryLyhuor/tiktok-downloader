@@ -36,14 +36,16 @@ export default async function handler(req, res) {
     }
 
     const d = data.data;
-    const videoUrl = d.hdplay || d.play || d.wmplay;
+    const hdUrl = d.hdplay || "";
+    const sdUrl = d.play || d.wmplay || "";
+    const videoUrl = hdUrl || sdUrl;
     if (!videoUrl) {
       return res.status(404).json({ ok: false, error: "No downloadable video stream found." });
     }
 
     const author = (d.author && (d.author.unique_id || d.author.nickname)) || "tiktok";
     const safeAuthor = author.replace(/[^a-zA-Z0-9._-]/g, "_");
-    const videoId = d.id || Date.now();
+    const videoId = String(d.id || Date.now());
     const filename = `${safeAuthor}_${videoId}.mp4`;
 
     return res.status(200).json({
@@ -53,8 +55,13 @@ export default async function handler(req, res) {
       author: `@${author}`,
       cover: d.cover || d.origin_cover || "",
       duration: d.duration || 0,
+      quality: hdUrl ? "HD" : "SD",
+      size: d.hd_size || d.size || 0,
+      hdSize: d.hd_size || 0,
+      sdSize: d.size || 0,
       videoUrl,
-      sdUrl: d.play || videoUrl,
+      hdUrl: hdUrl || videoUrl,
+      sdUrl: sdUrl || videoUrl,
       filename,
       sourceUrl: cleanUrl,
     });
