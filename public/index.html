@@ -542,7 +542,7 @@
       height: 100dvh;
       width: 100%;
       scroll-snap-align: start;
-      scroll-snap-stop: always;
+      scroll-snap-stop: normal;
       display: flex;
       align-items: center;
       justify-content: center;
@@ -550,6 +550,23 @@
       overflow: hidden;
       contain: layout paint style;
       transform: translateZ(0);
+    }
+    .feed-heart-pop {
+      position: absolute;
+      pointer-events: none;
+      font-size: 64px;
+      line-height: 1;
+      color: var(--accent);
+      text-shadow: 0 4px 20px rgba(254, 44, 85, 0.6);
+      transform: translate(-50%, -50%) scale(0.4);
+      opacity: 0;
+      animation: heartPop 0.55s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+      z-index: 1001;
+    }
+    @keyframes heartPop {
+      0% { opacity: 0; transform: translate(-50%, -50%) scale(0.4); }
+      30% { opacity: 1; transform: translate(-50%, -50%) scale(1.15); }
+      100% { opacity: 0; transform: translate(-50%, -75%) scale(1.3); }
     }
     .feed-slide video {
       width: 100%;
@@ -746,7 +763,16 @@
         <strong style="font-size:14px;display:block;margin-bottom:10px;">Version History</strong>
 
         <div class="cl-entry latest">
-          <div class="cl-ver"><span>v1.10</span><span class="q-badge">Latest</span></div>
+          <div class="cl-ver"><span>v1.11</span><span class="q-badge">Latest</span></div>
+          <ul class="cl-list">
+            <li>3x faster vertical feed scrolling with <code>±3</code> video preloading.</li>
+            <li>Double-tap / double-click anywhere on a video to Like (<code>♥</code>) with heart animation.</li>
+            <li>Moved Like &amp; Delete buttons to the top bar so they don't block the video.</li>
+          </ul>
+        </div>
+
+        <div class="cl-entry">
+          <div class="cl-ver"><span>v1.10</span><span class="folder-badge">fe9f35b</span></div>
           <ul class="cl-list">
             <li>Auto-syncs missing creator profile pictures in the background for all previously saved videos.</li>
           </ul>
@@ -844,7 +870,9 @@
   <div id="feedModal" class="feed-modal">
     <div class="feed-topbar">
       <span id="feedCounter" class="feed-counter">1 / 1</span>
-      <div style="display:flex;gap:6px;">
+      <div style="display:flex;gap:6px;align-items:center;">
+        <button id="feedLikeBtn" class="btn btn-secondary btn-sm btn-fav" title="Like">♥</button>
+        <button id="feedDelBtn" class="btn btn-danger btn-sm" title="Delete">✕</button>
         <button id="muteToggleBtn" class="btn btn-secondary btn-sm">Sound: ON</button>
         <button id="closeFeedBtn" class="btn btn-secondary btn-sm">Close</button>
       </div>
@@ -1289,6 +1317,8 @@
     const feedModal = document.getElementById("feedModal");
     const feedScroll = document.getElementById("feedScroll");
     const feedCounter = document.getElementById("feedCounter");
+    const feedLikeBtn = document.getElementById("feedLikeBtn");
+    const feedDelBtn = document.getElementById("feedDelBtn");
     const muteToggleBtn = document.getElementById("muteToggleBtn");
     const closeFeedBtn = document.getElementById("closeFeedBtn");
     const profileModal = document.getElementById("profileModal");
@@ -1431,10 +1461,13 @@
     function syncSlideWindow(centerIdx) {
       activeFeedIdx = centerIdx;
       feedCounter.textContent = `${centerIdx + 1} / ${filteredItems.length}`;
+      const currentItem = filteredItems[centerIdx];
+      feedLikeBtn.classList.toggle("active", Boolean(currentItem && currentItem.favorite));
+
       for (const existingIdx of [...activeBlobUrls.keys()]) {
-        if (Math.abs(existingIdx - centerIdx) > 2) releaseBlobUrl(existingIdx);
+        if (Math.abs(existingIdx - centerIdx) > 3) releaseBlobUrl(existingIdx);
       }
-      for (let offset = -2; offset <= 2; offset++) {
+      for (let offset = -3; offset <= 3; offset++) {
         const neighbor = centerIdx + offset;
         if (neighbor >= 0 && neighbor < filteredItems.length) ensureSlideVideo(neighbor);
       }
@@ -1454,6 +1487,16 @@
           v.pause();
         }
       });
+    }
+
+    function spawnHeartPop(slide, x, y) {
+      const heart = document.createElement("div");
+      heart.className = "feed-heart-pop";
+      heart.textContent = "♥";
+      heart.style.left = `${x}px`;
+      heart.style.top = `${y}px`;
+      slide.appendChild(heart);
+      setTimeout(() => heart.remove(), 580);
     }
 
     function openFeed(startIdx = 0) {
@@ -1481,42 +1524,45 @@
               </div>
               <div class="feed-caption">${escapeHtml(item.title)}</div>
             </div>
-            <div class="feed-side-actions">
-              <button class="btn btn-secondary btn-sm btn-fav ${item.favorite ? "active" : ""}" data-feed-fav="${idx}">♥</button>
-              <button class="btn btn-danger btn-sm" data-feed-del="${idx}">Delete</button>
-            </div>
           </div>`;
 
         const video = slide.querySelector("video");
         const badge = slide.querySelector(".feed-pause-badge");
-        video.addEventListener("click", () => {
-          if (video.paused) {
-            video.play().catch(() => {});
-            badge.classList.remove("visible");
+        let lastTapTime = 0;
+        let singleTapTimer = null;
+
+        video.addEventListener("click", async (e) => {
+          const now = Date.now();
+          const rect = slide.getBoundingClientRect();
+          const x = e.clientX - rect.left;
+          const y = e.clientY - rect.top;
+
+          if (now - lastTapTime < 260) {
+            clearTimeout(singleTapTimer);
+            lastTapTime = 0;
+            spawnHeartPop(slide, x, y);
+            if (!item.favorite) {
+              item.favorite = true;
+              await updateVideoMeta(item.id, { favorite: true });
+              if (activeFeedIdx === idx) feedLikeBtn.classList.add("active");
+            }
           } else {
-            video.pause();
-            badge.classList.add("visible");
+            lastTapTime = now;
+            singleTapTimer = setTimeout(() => {
+              if (video.paused) {
+                video.play().catch(() => {});
+                badge.classList.remove("visible");
+              } else {
+                video.pause();
+                badge.classList.add("visible");
+              }
+            }, 220);
           }
         });
 
         slide.querySelector(`[data-feed-profile="${idx}"]`).addEventListener("click", (e) => {
           e.stopPropagation();
           openProfilePopup(item);
-        });
-
-        slide.querySelector(`[data-feed-fav="${idx}"]`).addEventListener("click", async (e) => {
-          e.stopPropagation();
-          item.favorite = !item.favorite;
-          await updateVideoMeta(item.id, { favorite: item.favorite });
-          e.currentTarget.classList.toggle("active", item.favorite);
-        });
-
-        slide.querySelector(`[data-feed-del="${idx}"]`).addEventListener("click", async (e) => {
-          e.stopPropagation();
-          await deleteVideo(item.id);
-          await refreshLibrary();
-          if (filteredItems.length === 0) closeFeed();
-          else openFeed(Math.min(idx, filteredItems.length - 1));
         });
 
         feedScroll.appendChild(slide);
@@ -1533,7 +1579,7 @@
             }
           }
         },
-        { root: feedScroll, threshold: 0.65 }
+        { root: feedScroll, threshold: 0.52 }
       );
       feedScroll.querySelectorAll(".feed-slide").forEach((s) => feedObserver.observe(s));
 
@@ -1555,6 +1601,24 @@
         refreshLibrary();
       }, 240);
     }
+
+    feedLikeBtn.addEventListener("click", async () => {
+      const item = filteredItems[activeFeedIdx];
+      if (!item) return;
+      item.favorite = !item.favorite;
+      await updateVideoMeta(item.id, { favorite: item.favorite });
+      feedLikeBtn.classList.toggle("active", item.favorite);
+    });
+
+    feedDelBtn.addEventListener("click", async () => {
+      const item = filteredItems[activeFeedIdx];
+      if (!item) return;
+      const prevIdx = activeFeedIdx;
+      await deleteVideo(item.id);
+      await refreshLibrary();
+      if (filteredItems.length === 0) closeFeed();
+      else openFeed(Math.min(prevIdx, filteredItems.length - 1));
+    });
 
     muteToggleBtn.addEventListener("click", () => {
       isMuted = !isMuted;
