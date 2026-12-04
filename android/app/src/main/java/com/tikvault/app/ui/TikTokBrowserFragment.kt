@@ -13,11 +13,17 @@ import android.webkit.WebChromeClient
 import android.webkit.WebResourceRequest
 import android.webkit.WebView
 import android.webkit.WebViewClient
+import android.widget.Toast
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.fragment.app.Fragment
 import com.google.gson.Gson
 import com.google.gson.reflect.TypeToken
 import com.tikvault.app.MainActivity
 import com.tikvault.app.databinding.FragmentTiktokBrowserBinding
+import java.io.File
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
 
 class TikTokBrowserFragment : Fragment() {
 
@@ -27,6 +33,26 @@ class TikTokBrowserFragment : Fragment() {
     private var autoScrolling = false
     private var desktopMode = true
     private val gson = Gson()
+    private var pendingGrabUrls: List<String> = emptyList()
+    private var downloadAfterTxtSave = false
+
+    private val saveTxtLauncher = registerForActivityResult(
+        ActivityResultContracts.CreateDocument("text/plain")
+    ) { uri ->
+        val urls = pendingGrabUrls
+        val shouldDownload = downloadAfterTxtSave
+        pendingGrabUrls = emptyList()
+        downloadAfterTxtSave = false
+        if (uri != null && urls.isNotEmpty()) {
+            requireContext().contentResolver.openOutputStream(uri)?.use { out ->
+                out.write(urls.joinToString("\n").toByteArray(Charsets.UTF_8))
+            }
+            Toast.makeText(requireContext(), "Saved ${urls.size} links to .txt!", Toast.LENGTH_SHORT).show()
+        }
+        if (shouldDownload && urls.isNotEmpty()) {
+            (activity as? MainActivity)?.enqueueBackgroundDownload(urls)
+        }
+    }
 
     companion object {
         private const val UA_DESKTOP = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0.0.0 Safari/537.36"
@@ -119,7 +145,7 @@ class TikTokBrowserFragment : Fragment() {
             else handler.removeCallbacks(scrollRunnable)
         }
 
-        binding.grabLinksBtn.setOnClickListener {
+        fun extractVisibleLinks(startDownload: Boolean) {
             autoScrolling = false
             handler.removeCallbacks(scrollRunnable)
             binding.autoScrollBtn.text = "Scroll"
@@ -140,11 +166,23 @@ class TikTokBrowserFragment : Fragment() {
                 val type = object : TypeToken<List<String>>() {}.type
                 val urls: List<String> = runCatching { gson.fromJson<List<String>>(unquoted, type) }.getOrDefault(emptyList())
                 binding.browserCountText.text = "Found ${urls.size} video link(s)"
-                if (urls.isNotEmpty()) {
-                    (activity as? MainActivity)?.enqueueBackgroundDownload(urls)
+                if (urls.isEmpty()) {
+                    Toast.makeText(requireContext(), "No video links found on page yet.", Toast.LENGTH_SHORT).show()
+                    return@evaluateJavascript
                 }
+                // Always back up links internally first so they are never lost
+                val backupFile = File(File(requireContext().filesDir, "vault").apply { mkdirs() }, "last_grabbed.txt")
+                backupFile.writeText(urls.joinToString("\n"))
+
+                pendingGrabUrls = urls
+                downloadAfterTxtSave = startDownload
+                val stamp = SimpleDateFormat("yyyyMMdd_HHmm", Locale.US).format(Date())
+                saveTxtLauncher.launch("tiktok_links_${urls.size}_$stamp.txt")
             }
         }
+
+        binding.saveTxtBtn.setOnClickListener { extractVisibleLinks(startDownload = false) }
+        binding.grabLinksBtn.setOnClickListener { extractVisibleLinks(startDownload = true) }
     }
 
     override fun onDestroyView() {
