@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="utf-8"?>
+<menu xmlns:android="http://schemas.android.com/apk/res/android">
+    <item
+        android:id="@+id/nav_download"
+        android:icon="@android:drawable/stat_sys_download_done"
+        android:title="Download" />
+    <item
+        android:id="@+id/nav_browser"
+        android:icon="@android:drawable/ic_menu_compass"
+        android:title="TikTok" />
+    <item
+        android:id="@+id/nav_saved"
+        android:icon="@android:drawable/ic_menu_gallery"
+        android:title="Saved" />
+    <item
+        android:id="@+id/nav_changelog"
+        android:icon="@android:drawable/ic_menu_info_details"
+        android:title="Info" />
+</menu>
