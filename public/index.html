@@ -764,6 +764,15 @@
     }
 
     clearBtn.addEventListener("click", () => {
+      const hasInput =
+        document.getElementById("singleUrl").value.trim() ||
+        document.getElementById("batchUrls").value.trim() ||
+        uploadedText.trim() ||
+        resultsEl.children.length > 0;
+      if (!hasInput) return;
+      if (!confirm("Clear the input links and results list?\n(Videos already saved in Saved Library will NOT be deleted.)")) {
+        return;
+      }
       document.getElementById("singleUrl").value = "";
       document.getElementById("batchUrls").value = "";
       uploadedText = "";
@@ -864,6 +873,7 @@
       resultsEl.innerHTML = "";
       resolvedItems = [];
       startBtn.disabled = true;
+      clearBtn.disabled = true;
       progressWrap.classList.add("visible");
 
       const savedIds = await getSavedIdSet();
@@ -916,6 +926,7 @@
       }
 
       startBtn.disabled = false;
+      clearBtn.disabled = false;
     }
 
     startBtn.addEventListener("click", runFetch);
