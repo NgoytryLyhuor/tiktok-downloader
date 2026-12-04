@@ -725,7 +725,6 @@
         <strong style="font-size:14px;display:block;margin-bottom:8px;">Planned Next (Roadmap)</strong>
         <ul class="cl-list">
           <li><strong>Retry Failed</strong> — One-tap button to re-fetch any failed links from a batch.</li>
-          <li><strong>Keep Screen Awake</strong> — Wake Lock during large <code>.txt</code> batches on mobile.</li>
           <li><strong>Vault Backup / Restore</strong> — Export and import your saved library across devices.</li>
         </ul>
       </div>
@@ -734,7 +733,14 @@
         <strong style="font-size:14px;display:block;margin-bottom:10px;">Version History</strong>
 
         <div class="cl-entry latest">
-          <div class="cl-ver"><span>v1.14</span><span class="q-badge">Latest</span></div>
+          <div class="cl-ver"><span>v1.15</span><span class="q-badge">Latest</span></div>
+          <ul class="cl-list">
+            <li>Added <strong>Keep Screen Awake</strong> (Screen Wake Lock) automatically while fetching &amp; saving batches.</li>
+          </ul>
+        </div>
+
+        <div class="cl-entry">
+          <div class="cl-ver"><span>v1.14</span><span class="folder-badge">81fcef1</span></div>
           <ul class="cl-list">
             <li>Added 7-day <strong>Trash</strong> folder: deleted videos can be restored within 7 days before permanent auto-deletion.</li>
           </ul>
@@ -1112,6 +1118,19 @@
       }
     }
 
+    let wakeLock = null;
+    async function acquireWakeLock() {
+      if ("wakeLock" in navigator) {
+        try { wakeLock = await navigator.wakeLock.request("screen"); } catch {}
+      }
+    }
+    async function releaseWakeLock() {
+      if (wakeLock) {
+        try { await wakeLock.release(); } catch {}
+        wakeLock = null;
+      }
+    }
+
     async function runFetch() {
       let raw = "";
       if (activeTab === "single") raw = document.getElementById("singleUrl").value;
@@ -1129,58 +1148,62 @@
       startBtn.disabled = true;
       clearBtn.disabled = true;
       progressWrap.classList.add("visible");
+      await acquireWakeLock();
 
-      const savedIds = await getSavedIdSet();
+      try {
+        const savedIds = await getSavedIdSet();
 
-      let done = 0;
-      const updateProgress = () => {
-        const pct = Math.round((done / links.length) * 100);
-        progressText.textContent = `${done} / ${links.length} processed`;
-        progressPct.textContent = `${pct}%`;
-        barFill.style.width = `${pct}%`;
-      };
-      updateProgress();
+        let done = 0;
+        const updateProgress = () => {
+          const pct = Math.round((done / links.length) * 100);
+          progressText.textContent = `${done} / ${links.length} processed`;
+          progressPct.textContent = `${pct}%`;
+          barFill.style.width = `${pct}%`;
+        };
+        updateProgress();
 
-      for (let i = 0; i < links.length; i++) {
-        const url = links[i];
-        const urlVidId = extractVideoIdFromUrl(url);
-        if (urlVidId && savedIds.has(urlVidId)) {
-          renderCard(i, url, { status: "skipped" });
+        for (let i = 0; i < links.length; i++) {
+          const url = links[i];
+          const urlVidId = extractVideoIdFromUrl(url);
+          if (urlVidId && savedIds.has(urlVidId)) {
+            renderCard(i, url, { status: "skipped" });
+            done++;
+            updateProgress();
+            continue;
+          }
+
+          renderCard(i, url, { status: "loading" });
+          try {
+            const res = await fetch("/api/resolve", {
+              method: "POST",
+              headers: { "Content-Type": "application/json" },
+              body: JSON.stringify({ url }),
+            });
+            const data = await res.json();
+            if (data.ok) {
+              if (savedIds.has(String(data.id))) {
+                renderCard(i, url, { status: "skipped" });
+              } else {
+                data._idx = i;
+                resolvedItems.push(data);
+                renderCard(i, url, { status: "ok", data, savedInApp: false });
+                const ok = await saveOneToApp(i);
+                if (ok) savedIds.add(String(data.id));
+              }
+            } else {
+              renderCard(i, url, { status: "err", error: data.error });
+            }
+          } catch {
+            renderCard(i, url, { status: "err", error: "Network error" });
+          }
           done++;
           updateProgress();
-          continue;
         }
-
-        renderCard(i, url, { status: "loading" });
-        try {
-          const res = await fetch("/api/resolve", {
-            method: "POST",
-            headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({ url }),
-          });
-          const data = await res.json();
-          if (data.ok) {
-            if (savedIds.has(String(data.id))) {
-              renderCard(i, url, { status: "skipped" });
-            } else {
-              data._idx = i;
-              resolvedItems.push(data);
-              renderCard(i, url, { status: "ok", data, savedInApp: false });
-              const ok = await saveOneToApp(i);
-              if (ok) savedIds.add(String(data.id));
-            }
-          } else {
-            renderCard(i, url, { status: "err", error: data.error });
-          }
-        } catch {
-          renderCard(i, url, { status: "err", error: "Network error" });
-        }
-        done++;
-        updateProgress();
+      } finally {
+        await releaseWakeLock();
+        startBtn.disabled = false;
+        clearBtn.disabled = false;
       }
-
-      startBtn.disabled = false;
-      clearBtn.disabled = false;
     }
 
     startBtn.addEventListener("click", runFetch);
