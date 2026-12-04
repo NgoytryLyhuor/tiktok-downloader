@@ -1177,7 +1177,9 @@
           id: item.id,
           author: item.author,
           nickname: item.nickname || item.author,
+          avatar: item.avatar || "",
           avatarBlob,
+          sourceUrl: item.sourceUrl || "",
           title: item.title,
           cover: item.cover,
           quality: item.quality,
@@ -1303,24 +1305,70 @@
       return `<span class="avatar-fallback ${cls}">${letter}</span>`;
     }
 
-    function openProfilePopup(item) {
+    async function backfillAvatar(item) {
+      try {
+        let avatarUrl = item.avatar || "";
+        let nickname = item.nickname || item.author || "";
+        if (!avatarUrl && item.author && item.id) {
+          const guessUrl = item.sourceUrl || `https://www.tiktok.com/${item.author}/video/${item.id}`;
+          const r = await fetch("/api/resolve", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ url: guessUrl }),
+          });
+          const d = await r.json();
+          if (d.ok && d.avatar) {
+            avatarUrl = d.avatar;
+            nickname = d.nickname || nickname;
+          }
+        }
+        if (!avatarUrl) return null;
+        const avRes = await fetch(`/api/download?url=${encodeURIComponent(avatarUrl)}&filename=avatar.jpg`);
+        if (!avRes.ok) return null;
+        const avatarBlob = await avRes.blob();
+        item.avatar = avatarUrl;
+        item.nickname = nickname;
+        item.avatarBlob = avatarBlob;
+        await updateVideoMeta(item.id, { avatar: avatarUrl, nickname, avatarBlob });
+        return avatarBlob;
+      } catch {
+        return null;
+      }
+    }
+
+    async function openProfilePopup(item) {
       if (activeProfileUrl) {
         URL.revokeObjectURL(activeProfileUrl);
         activeProfileUrl = null;
       }
       activeProfileAuthor = item.author || "";
-      if (item.avatarBlob) {
-        activeProfileUrl = URL.createObjectURL(item.avatarBlob);
+      const showAvatarBlob = (blob) => {
+        if (activeProfileUrl) URL.revokeObjectURL(activeProfileUrl);
+        activeProfileUrl = URL.createObjectURL(blob);
         profilePicWrap.innerHTML = `<img class="profile-pic" src="${activeProfileUrl}" alt="" />`;
+      };
+
+      if (item.avatarBlob) {
+        showAvatarBlob(item.avatarBlob);
       } else {
         const letter = escapeHtml((item.author || "T").replace(/^@/, "").charAt(0).toUpperCase() || "T");
         profilePicWrap.innerHTML = `<div class="profile-pic-fallback">${letter}</div>`;
       }
+
       profileNick.textContent = item.nickname || item.author || "Creator";
       profileHandle.textContent = item.author || "";
       const count = allLibraryItems.filter(it => it.author === item.author).length;
       profileCount.textContent = `${count} saved video${count === 1 ? "" : "s"} offline`;
       profileModal.classList.add("open");
+
+      if (!item.avatarBlob && navigator.onLine) {
+        const blob = await backfillAvatar(item);
+        if (blob && profileModal.classList.contains("open") && activeProfileAuthor === item.author) {
+          showAvatarBlob(blob);
+          profileNick.textContent = item.nickname || item.author || "Creator";
+          renderLibraryList();
+        }
+      }
     }
 
     function closeProfilePopup() {
