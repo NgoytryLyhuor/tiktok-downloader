@@ -9,6 +9,7 @@ import android.view.View
 import android.view.ViewGroup
 import android.webkit.CookieManager
 import android.webkit.WebChromeClient
+import android.webkit.WebResourceRequest
 import android.webkit.WebView
 import android.webkit.WebViewClient
 import androidx.fragment.app.Fragment
@@ -49,13 +50,31 @@ class TikTokBrowserFragment : Fragment() {
         binding.tiktokWebView.settings.apply {
             javaScriptEnabled = true
             domStorageEnabled = true
-            userAgentString = "Mozilla/5.0 (Linux; Android 14; OPPO Find X6) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0.0.0 Mobile Safari/537.36"
+            useWideViewPort = true
+            loadWithOverviewMode = true
+            userAgentString = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0.0.0 Safari/537.36"
         }
-        binding.tiktokWebView.webViewClient = WebViewClient()
+
+        binding.tiktokWebView.webViewClient = object : WebViewClient() {
+            override fun shouldOverrideUrlLoading(view: WebView?, request: WebResourceRequest?): Boolean {
+                val scheme = request?.url?.scheme?.lowercase().orEmpty()
+                // Block snssdk1180://, intent://, tiktok:// deep-links that break WebView
+                if (scheme != "http" && scheme != "https") {
+                    return true
+                }
+                return false
+            }
+        }
         binding.tiktokWebView.webChromeClient = WebChromeClient()
 
         if (binding.tiktokWebView.url.isNullOrBlank()) {
-            binding.tiktokWebView.loadUrl("https://www.tiktok.com/")
+            binding.tiktokWebView.loadUrl("https://www.tiktok.com/login")
+        }
+
+        binding.browserBackBtn.setOnClickListener {
+            if (binding.tiktokWebView.canGoBack()) {
+                binding.tiktokWebView.goBack()
+            }
         }
 
         binding.autoScrollBtn.setOnClickListener {

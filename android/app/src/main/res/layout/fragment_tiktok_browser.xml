@@ -13,14 +13,27 @@
         android:orientation="horizontal"
         android:padding="8dp">
 
+        <com.google.android.material.button.MaterialButton
+            android:id="@+id/browserBackBtn"
+            style="@style/Widget.Material3.Button.OutlinedButton"
+            android:layout_width="34dp"
+            android:layout_height="34dp"
+            android:layout_marginEnd="6dp"
+            android:minWidth="0dp"
+            android:padding="0dp"
+            android:text="←"
+            android:textSize="13sp" />
+
         <TextView
             android:id="@+id/browserCountText"
             android:layout_width="0dp"
             android:layout_height="wrap_content"
             android:layout_weight="1"
+            android:ellipsize="end"
+            android:maxLines="2"
             android:text="Log into TikTok, open Liked/Saved, tap Grab"
             android:textColor="@color/text_muted"
-            android:textSize="11.5sp" />
+            android:textSize="11sp" />
 
         <com.google.android.material.button.MaterialButton
             android:id="@+id/autoScrollBtn"
