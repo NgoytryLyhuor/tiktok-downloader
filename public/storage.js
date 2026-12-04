@@ -46,9 +46,37 @@ export async function saveVideo(record) {
   return new Promise((resolve, reject) => {
     const tx = db.transaction(STORE_NAME, "readwrite");
     tx.objectStore(STORE_NAME).put({
+      favorite: false,
+      folder: "General",
       ...record,
       savedAt: record.savedAt || Date.now(),
     });
+    tx.oncomplete = () => resolve(true);
+    tx.onerror = () => reject(tx.error);
+  });
+}
+
+export async function getSavedIdSet() {
+  const db = await openDB();
+  return new Promise((resolve, reject) => {
+    const tx = db.transaction(STORE_NAME, "readonly");
+    const req = tx.objectStore(STORE_NAME).getAllKeys();
+    req.onsuccess = () => resolve(new Set((req.result || []).map(String)));
+    req.onerror = () => reject(req.error);
+  });
+}
+
+export async function updateVideoMeta(id, patch) {
+  const db = await openDB();
+  return new Promise((resolve, reject) => {
+    const tx = db.transaction(STORE_NAME, "readwrite");
+    const store = tx.objectStore(STORE_NAME);
+    const getReq = store.get(id);
+    getReq.onsuccess = () => {
+      const existing = getReq.result;
+      if (!existing) return resolve(false);
+      store.put({ ...existing, ...patch });
+    };
     tx.oncomplete = () => resolve(true);
     tx.onerror = () => reject(tx.error);
   });

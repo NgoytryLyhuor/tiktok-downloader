@@ -23,7 +23,6 @@
       --accent-2: #25f4ee;
       --ok: #22c55e;
       --err: #ef4444;
-      --radius: 16px;
     }
     * { box-sizing: border-box; }
     html, body {
@@ -42,10 +41,7 @@
       margin: 0 auto;
       padding: calc(10px + env(safe-area-inset-top)) 10px calc(64px + env(safe-area-inset-bottom));
     }
-    header {
-      text-align: center;
-      margin-bottom: 10px;
-    }
+    header { text-align: center; margin-bottom: 10px; }
     .badge {
       display: inline-flex;
       align-items: center;
@@ -59,16 +55,8 @@
       font-weight: 600;
       margin-bottom: 5px;
     }
-    h1 {
-      margin: 0 0 3px;
-      font-size: clamp(18px, 4.5vw, 24px);
-      letter-spacing: -0.02em;
-    }
-    .subtitle {
-      margin: 0;
-      color: var(--muted);
-      font-size: 11.5px;
-    }
+    h1 { margin: 0 0 3px; font-size: clamp(18px, 4.5vw, 24px); letter-spacing: -0.02em; }
+    .subtitle { margin: 0; color: var(--muted); font-size: 11.5px; }
 
     .install-banner {
       display: none;
@@ -140,7 +128,7 @@
     .panel { display: none; }
     .panel.active { display: block; }
 
-    input[type="url"], textarea, select {
+    input[type="url"], input[type="text"], input[type="search"], input[type="password"], textarea, select {
       width: 100%;
       background: #0c0f18;
       border: 1px solid var(--card-border);
@@ -151,14 +139,8 @@
       font-family: inherit;
       outline: none;
     }
-    input[type="url"]:focus, textarea:focus, select:focus {
-      border-color: var(--accent-2);
-    }
-    textarea {
-      min-height: 92px;
-      resize: vertical;
-      line-height: 1.4;
-    }
+    input:focus, textarea:focus, select:focus { border-color: var(--accent-2); }
+    textarea { min-height: 90px; resize: vertical; line-height: 1.4; }
     .options-row {
       display: grid;
       grid-template-columns: 1fr 1fr;
@@ -188,12 +170,7 @@
     }
     .dropzone p { margin: 4px 0 0; color: var(--muted); font-size: 11.5px; }
 
-    .btn-row {
-      display: flex;
-      flex-wrap: wrap;
-      gap: 8px;
-      margin-top: 10px;
-    }
+    .btn-row { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
     .btn {
       flex: 1 1 110px;
       min-height: 36px;
@@ -216,6 +193,7 @@
     .btn-secondary { background: #1e2538; color: var(--text); border: 1px solid var(--card-border); }
     .btn-cyan { background: linear-gradient(135deg, #0ea5e9, #25f4ee); color: #07111a; }
     .btn-danger { background: rgba(239, 68, 68, 0.16); color: #fca5a5; border: 1px solid rgba(239, 68, 68, 0.35); }
+    .btn-fav.active { background: rgba(254, 44, 85, 0.25); color: #ff6b8b; border: 1px solid var(--accent); }
 
     .progress-wrap { margin-top: 9px; display: none; }
     .progress-wrap.visible { display: block; }
@@ -236,6 +214,14 @@
 
     .batch-actions { display: none; gap: 6px; flex-wrap: wrap; margin-bottom: 10px; }
     .batch-actions.visible { display: flex; }
+
+    .lib-filters {
+      display: grid;
+      grid-template-columns: 1fr auto auto;
+      gap: 6px;
+      margin-top: 10px;
+      align-items: center;
+    }
 
     .results { display: grid; grid-template-columns: 1fr; gap: 8px; }
     .item {
@@ -273,6 +259,14 @@
       background: rgba(37, 244, 238, 0.16);
       color: var(--accent-2);
     }
+    .folder-badge {
+      font-size: 9.5px;
+      font-weight: 700;
+      padding: 1px 5px;
+      border-radius: 5px;
+      background: rgba(255, 255, 255, 0.08);
+      color: var(--muted);
+    }
     .item-title {
       font-size: 11.5px;
       color: var(--muted);
@@ -300,7 +294,26 @@
       gap: 5px;
       flex-shrink: 0;
     }
+    .item-actions-row {
+      display: flex;
+      gap: 4px;
+      justify-content: flex-end;
+    }
 
+    /* PIN Lock Gate */
+    .pin-gate {
+      text-align: center;
+      padding: 24px 16px;
+    }
+    .pin-gate input {
+      max-width: 160px;
+      text-align: center;
+      font-size: 18px;
+      letter-spacing: 6px;
+      margin: 10px auto;
+    }
+
+    /* TikTok-style Vertical Scroll Feed */
     .feed-modal {
       display: none;
       position: fixed;
@@ -318,15 +331,15 @@
       display: flex;
       justify-content: space-between;
       align-items: center;
-      padding: calc(12px + env(safe-area-inset-top)) 14px 12px;
+      padding: calc(10px + env(safe-area-inset-top)) 12px 10px;
       background: linear-gradient(to bottom, rgba(0, 0, 0, 0.72), transparent);
       pointer-events: none;
     }
     .feed-topbar > * { pointer-events: auto; }
     .feed-counter {
-      font-size: 13px;
+      font-size: 12px;
       font-weight: 700;
-      padding: 6px 12px;
+      padding: 5px 10px;
       border-radius: 999px;
       background: rgba(20, 24, 36, 0.75);
       border: 1px solid rgba(255, 255, 255, 0.14);
@@ -363,12 +376,12 @@
     .feed-pause-badge {
       position: absolute;
       pointer-events: none;
-      padding: 14px 18px;
+      padding: 10px 14px;
       border-radius: 999px;
       background: rgba(0, 0, 0, 0.55);
       color: #fff;
       font-weight: 700;
-      font-size: 14px;
+      font-size: 13px;
       opacity: 0;
       transition: opacity 0.15s ease;
     }
@@ -378,26 +391,26 @@
       left: 0;
       right: 0;
       bottom: 0;
-      padding: 40px 16px calc(20px + env(safe-area-inset-bottom));
+      padding: 36px 14px calc(18px + env(safe-area-inset-bottom));
       background: linear-gradient(to top, rgba(0, 0, 0, 0.85), rgba(0, 0, 0, 0.3) 65%, transparent);
       display: flex;
       justify-content: space-between;
       align-items: flex-end;
-      gap: 12px;
+      gap: 10px;
       max-width: 520px;
       margin: 0 auto;
     }
     .feed-meta { flex: 1; min-width: 0; }
     .feed-author {
       font-weight: 800;
-      font-size: 15px;
-      margin-bottom: 4px;
+      font-size: 14px;
+      margin-bottom: 3px;
       display: flex;
       align-items: center;
-      gap: 8px;
+      gap: 6px;
     }
     .feed-caption {
-      font-size: 13px;
+      font-size: 12px;
       color: rgba(255, 255, 255, 0.85);
       display: -webkit-box;
       -webkit-line-clamp: 2;
@@ -408,26 +421,22 @@
     .feed-side-actions {
       display: flex;
       flex-direction: column;
-      gap: 8px;
+      gap: 6px;
       flex-shrink: 0;
-    }
-
-    @media (max-width: 560px) {
-      .options-row { grid-template-columns: 1fr 1fr; }
     }
   </style>
 </head>
 <body>
   <div class="container">
     <header>
-      <div class="badge">PWA • No Watermark • Private In-App Vault</div>
+      <div class="badge">PWA • No Watermark • Private Vault</div>
       <h1>TikVault Downloader</h1>
-      <p class="subtitle">Save HD TikToks directly inside this app — never into your phone Gallery</p>
+      <p class="subtitle">Auto-saves HD TikToks inside this app — never into your phone Gallery</p>
     </header>
 
     <div id="installBanner" class="install-banner">
-      <span id="installText">Install TikVault on your phone for offline viewing</span>
-      <button id="installBtn" class="btn btn-cyan btn-sm">Install App</button>
+      <span id="installText">Install TikVault for offline watching &amp; Share menu</span>
+      <button id="installBtn" class="btn btn-cyan btn-sm">Install</button>
     </div>
 
     <div class="nav-bar">
@@ -462,23 +471,28 @@
 
         <div class="options-row">
           <div>
-            <label class="opt-label" for="qualitySelect">Video Quality</label>
+            <label class="opt-label" for="qualitySelect">Quality</label>
             <select id="qualitySelect">
-              <option value="hd" selected>HD (Best Available, No Watermark)</option>
-              <option value="sd">Standard (Smaller File Size)</option>
+              <option value="hd" selected>HD (No Watermark)</option>
+              <option value="sd">Standard (Smaller)</option>
             </select>
           </div>
           <div>
-            <label class="opt-label" for="saveModeSelect">Where to Save</label>
+            <label class="opt-label" for="saveModeSelect">Save Mode</label>
             <select id="saveModeSelect">
-              <option value="app" selected>Inside App Only (No Gallery)</option>
+              <option value="app" selected>Auto-Save Inside App</option>
               <option value="device">Download to Device</option>
             </select>
           </div>
         </div>
 
+        <div style="margin-top:8px;">
+          <label class="opt-label" for="folderInput">Folder Name (optional)</label>
+          <input id="folderInput" type="text" value="General" placeholder="e.g. General, Favorites, Music..." />
+        </div>
+
         <div class="btn-row">
-          <button id="startBtn" class="btn btn-primary">Fetch Videos</button>
+          <button id="startBtn" class="btn btn-primary">Fetch &amp; Save</button>
           <button id="clearBtn" class="btn btn-secondary">Clear</button>
         </div>
 
@@ -492,9 +506,8 @@
       </div>
 
       <div id="batchActions" class="batch-actions">
-        <button id="saveAllAppBtn" class="btn btn-cyan">Save All Inside App</button>
-        <button id="dlAllBtn" class="btn btn-secondary">Download All to Device</button>
-        <button id="zipBtn" class="btn btn-secondary">Export .ZIP</button>
+        <button id="dlAllBtn" class="btn btn-secondary btn-sm">Download All MP4</button>
+        <button id="zipBtn" class="btn btn-secondary btn-sm">Export .ZIP</button>
       </div>
 
       <div id="results" class="results"></div>
@@ -502,19 +515,40 @@
 
     <!-- SAVED LIBRARY VIEW -->
     <div id="view-library" class="view">
-      <div class="card">
-        <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;">
-          <div>
-            <strong style="font-size:16px;">Private In-App Storage</strong>
-            <div id="storageInfo" class="subtitle" style="margin-top:4px;">Checking local storage...</div>
+      <div id="pinGate" class="card pin-gate" style="display:none;">
+        <strong style="font-size:15px;">Saved Library Locked</strong>
+        <p class="subtitle" style="margin-top:4px;">Enter your 4-digit PIN to view saved videos</p>
+        <input id="pinUnlockInput" type="password" inputmode="numeric" maxlength="4" placeholder="••••" />
+        <div class="btn-row" style="justify-content:center;">
+          <button id="pinUnlockBtn" class="btn btn-primary btn-sm">Unlock</button>
+        </div>
+        <p id="pinError" class="subtitle" style="color:var(--err);margin-top:6px;display:none;">Incorrect PIN</p>
+      </div>
+
+      <div id="libraryContent">
+        <div class="card">
+          <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;">
+            <div>
+              <strong style="font-size:14px;">Private In-App Vault</strong>
+              <div id="storageInfo" class="subtitle" style="margin-top:2px;">Checking local storage...</div>
+            </div>
+            <div style="display:flex;gap:5px;flex-wrap:wrap;">
+              <button id="watchFeedBtn" class="btn btn-cyan btn-sm">Watch Feed</button>
+              <button id="pinConfigBtn" class="btn btn-secondary btn-sm">Set PIN</button>
+              <button id="clearLibBtn" class="btn btn-danger btn-sm">Clear</button>
+            </div>
           </div>
-          <div style="display:flex;gap:8px;flex-wrap:wrap;">
-            <button id="watchFeedBtn" class="btn btn-cyan btn-sm">Watch Feed</button>
-            <button id="clearLibBtn" class="btn btn-danger btn-sm">Delete All</button>
+
+          <div class="lib-filters">
+            <input id="searchInput" type="search" placeholder="Search @author or caption..." />
+            <select id="folderFilter" style="width:auto;min-width:90px;">
+              <option value="ALL">All Folders</option>
+            </select>
+            <button id="favFilterBtn" class="btn btn-secondary btn-sm btn-fav" title="Favorites only">♥</button>
           </div>
         </div>
+        <div id="libraryList" class="results"></div>
       </div>
-      <div id="libraryList" class="results"></div>
     </div>
   </div>
 
@@ -522,7 +556,7 @@
   <div id="feedModal" class="feed-modal">
     <div class="feed-topbar">
       <span id="feedCounter" class="feed-counter">1 / 1</span>
-      <div style="display:flex;gap:8px;">
+      <div style="display:flex;gap:6px;">
         <button id="muteToggleBtn" class="btn btn-secondary btn-sm">Sound: ON</button>
         <button id="closeFeedBtn" class="btn btn-secondary btn-sm">Close</button>
       </div>
@@ -531,9 +565,8 @@
   </div>
 
   <script type="module">
-    import { saveVideo, listVideos, deleteVideo, clearAllVideos, getStorageUsage } from "/storage.js";
+    import { saveVideo, listVideos, getSavedIdSet, updateVideoMeta, deleteVideo, clearAllVideos, getStorageUsage } from "/storage.js";
 
-    // Register Service Worker for PWA
     if ("serviceWorker" in navigator) {
       navigator.serviceWorker.register("/sw.js").catch(() => {});
     }
@@ -553,7 +586,7 @@
     const isIos = /iphone|ipad|ipod/i.test(navigator.userAgent);
     const isStandalone = window.matchMedia("(display-mode: standalone)").matches || navigator.standalone;
     if (isIos && !isStandalone) {
-      installText.textContent = "On iPhone: tap Share → Add to Home Screen to install";
+      installText.textContent = "On iPhone: Share → Add to Home Screen";
       installBtn.style.display = "none";
       installBanner.classList.add("visible");
     }
@@ -566,7 +599,86 @@
       installBanner.classList.remove("visible");
     });
 
-    // Main View Switcher (Downloader vs Saved Library)
+    // PIN Lock helpers
+    const PIN_KEY = "tikvault_pin_hash";
+    let libraryUnlocked = false;
+
+    async function hashPin(pin) {
+      const buf = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(pin));
+      return Array.from(new Uint8Array(buf)).map(b => b.toString(16).padStart(2, "0")).join("");
+    }
+
+    const pinGate = document.getElementById("pinGate");
+    const libraryContent = document.getElementById("libraryContent");
+    const pinUnlockInput = document.getElementById("pinUnlockInput");
+    const pinUnlockBtn = document.getElementById("pinUnlockBtn");
+    const pinError = document.getElementById("pinError");
+    const pinConfigBtn = document.getElementById("pinConfigBtn");
+
+    function updatePinBtnLabel() {
+      pinConfigBtn.textContent = localStorage.getItem(PIN_KEY) ? "PIN: ON" : "Set PIN";
+    }
+    updatePinBtnLabel();
+
+    function checkLibraryLock() {
+      const hasPin = Boolean(localStorage.getItem(PIN_KEY));
+      if (!hasPin || libraryUnlocked) {
+        pinGate.style.display = "none";
+        libraryContent.style.display = "block";
+        refreshLibrary();
+      } else {
+        pinGate.style.display = "block";
+        libraryContent.style.display = "none";
+        pinError.style.display = "none";
+        pinUnlockInput.value = "";
+      }
+    }
+
+    pinUnlockBtn.addEventListener("click", async () => {
+      const entered = pinUnlockInput.value.trim();
+      if (!/^\d{4}$/.test(entered)) {
+        pinError.textContent = "Enter 4 digits";
+        pinError.style.display = "block";
+        return;
+      }
+      const hashed = await hashPin(entered);
+      if (hashed === localStorage.getItem(PIN_KEY)) {
+        libraryUnlocked = true;
+        checkLibraryLock();
+      } else {
+        pinError.textContent = "Incorrect PIN";
+        pinError.style.display = "block";
+      }
+    });
+
+    pinConfigBtn.addEventListener("click", async () => {
+      const existing = localStorage.getItem(PIN_KEY);
+      if (existing) {
+        const choice = prompt("Enter current 4-digit PIN to remove it (or leave blank to cancel):");
+        if (!choice) return;
+        if ((await hashPin(choice.trim())) === existing) {
+          localStorage.removeItem(PIN_KEY);
+          libraryUnlocked = false;
+          updatePinBtnLabel();
+          alert("PIN lock removed.");
+        } else {
+          alert("Incorrect PIN.");
+        }
+      } else {
+        const pin = prompt("Set a 4-digit PIN to lock your Saved Library:");
+        if (!pin) return;
+        if (!/^\d{4}$/.test(pin.trim())) {
+          alert("PIN must be exactly 4 digits (0-9).");
+          return;
+        }
+        localStorage.setItem(PIN_KEY, await hashPin(pin.trim()));
+        libraryUnlocked = true;
+        updatePinBtnLabel();
+        alert("PIN lock enabled!");
+      }
+    });
+
+    // Main View Switcher
     const navBtns = document.querySelectorAll(".nav-btn");
     const views = document.querySelectorAll(".view");
     navBtns.forEach(btn => {
@@ -574,7 +686,7 @@
         const target = btn.dataset.view;
         navBtns.forEach(b => b.classList.toggle("active", b === btn));
         views.forEach(v => v.classList.toggle("active", v.id === `view-${target}`));
-        if (target === "library") refreshLibrary();
+        if (target === "library") checkLibraryLock();
       });
     });
 
@@ -614,7 +726,7 @@
       reader.onload = () => {
         uploadedText = String(reader.result || "");
         const count = extractLinks(uploadedText).length;
-        fileLabel.textContent = `${file.name} (${count} TikTok link${count === 1 ? "" : "s"} found)`;
+        fileLabel.textContent = `${file.name} (${count} link${count === 1 ? "" : "s"} found)`;
       };
       reader.readAsText(file);
     }
@@ -622,6 +734,11 @@
     function extractLinks(raw) {
       const matches = raw.match(/https?:\/\/[^\s"'<>]+tiktok\.com[^\s"'<>]*/gi) || [];
       return [...new Set(matches.map(u => u.trim()))];
+    }
+
+    function extractVideoIdFromUrl(url) {
+      const m = String(url).match(/\/video\/(\d+)/);
+      return m ? m[1] : null;
     }
 
     function formatBytes(bytes) {
@@ -638,13 +755,13 @@
     const clearBtn = document.getElementById("clearBtn");
     const qualitySelect = document.getElementById("qualitySelect");
     const saveModeSelect = document.getElementById("saveModeSelect");
+    const folderInput = document.getElementById("folderInput");
     const resultsEl = document.getElementById("results");
     const progressWrap = document.getElementById("progressWrap");
     const progressText = document.getElementById("progressText");
     const progressPct = document.getElementById("progressPct");
     const barFill = document.getElementById("barFill");
     const batchActions = document.getElementById("batchActions");
-    const saveAllAppBtn = document.getElementById("saveAllAppBtn");
     const dlAllBtn = document.getElementById("dlAllBtn");
     const zipBtn = document.getElementById("zipBtn");
 
@@ -683,6 +800,13 @@
             <div class="item-title">${escapeHtml(sourceUrl)}</div>
             <span class="status-pill">Fetching</span>
           </div>`;
+      } else if (state.status === "skipped") {
+        card.innerHTML = `
+          <div class="item-info">
+            <div class="item-author">Skipped Duplicate #${idx + 1}</div>
+            <div class="item-title">${escapeHtml(sourceUrl)}</div>
+            <span class="status-pill ok">Already Saved ✓</span>
+          </div>`;
       } else if (state.status === "ok") {
         const d = state.data;
         const sizeLabel = formatBytes(qualitySelect.value === "sd" ? d.sdSize : (d.hdSize || d.size));
@@ -695,10 +819,10 @@
               <span class="q-badge">${qLabel}${sizeLabel ? " • " + sizeLabel : ""}</span>
             </div>
             <div class="item-title">${escapeHtml(d.title)}</div>
-            <span class="status-pill ok" id="pill-${idx}">${state.savedInApp ? "Saved in App" : "Ready"}</span>
+            <span class="status-pill ok" id="pill-${idx}">${state.savedInApp ? "Saved in App ✓" : "Ready"}</span>
           </div>
           <div class="item-actions">
-            <button class="btn btn-cyan btn-sm" data-save-idx="${idx}">${state.savedInApp ? "Saved ✓" : "Save in App"}</button>
+            <button class="btn btn-cyan btn-sm" data-save-idx="${idx}" ${state.savedInApp ? "disabled" : ""}>${state.savedInApp ? "Saved ✓" : "Save"}</button>
             <a class="btn btn-secondary btn-sm" href="${buildDownloadHref(d)}" download="${escapeHtml(d.filename)}">MP4</a>
           </div>`;
         card.querySelector(`[data-save-idx="${idx}"]`).addEventListener("click", () => saveOneToApp(idx));
@@ -723,16 +847,18 @@
         const res = await fetch(buildDownloadHref(item));
         if (!res.ok) throw new Error("Download failed");
         const blob = await res.blob();
+        const folderName = (folderInput.value || "General").trim() || "General";
         await saveVideo({
           id: item.id,
           author: item.author,
           title: item.title,
           cover: item.cover,
           quality: qualitySelect.value === "sd" ? "SD" : item.quality,
+          folder: folderName,
           filename: item.filename,
           blob,
         });
-        if (pill) pill.textContent = "Saved in App";
+        if (pill) pill.textContent = "Saved in App ✓";
         if (btn) btn.textContent = "Saved ✓";
         await updateLibBadge();
         return true;
@@ -746,7 +872,7 @@
       }
     }
 
-    startBtn.addEventListener("click", async () => {
+    async function runFetch() {
       let raw = "";
       if (activeTab === "single") raw = document.getElementById("singleUrl").value;
       else if (activeTab === "batch") raw = document.getElementById("batchUrls").value;
@@ -764,6 +890,9 @@
       batchActions.classList.remove("visible");
       progressWrap.classList.add("visible");
 
+      const savedIds = await getSavedIdSet();
+      const autoSaveApp = saveModeSelect.value === "app";
+
       let done = 0;
       const updateProgress = () => {
         const pct = Math.round((done / links.length) * 100);
@@ -775,6 +904,14 @@
 
       for (let i = 0; i < links.length; i++) {
         const url = links[i];
+        const urlVidId = extractVideoIdFromUrl(url);
+        if (autoSaveApp && urlVidId && savedIds.has(urlVidId)) {
+          renderCard(i, url, { status: "skipped" });
+          done++;
+          updateProgress();
+          continue;
+        }
+
         renderCard(i, url, { status: "loading" });
         try {
           const res = await fetch("/api/resolve", {
@@ -784,9 +921,17 @@
           });
           const data = await res.json();
           if (data.ok) {
-            data._idx = i;
-            resolvedItems.push(data);
-            renderCard(i, url, { status: "ok", data });
+            if (autoSaveApp && savedIds.has(String(data.id))) {
+              renderCard(i, url, { status: "skipped" });
+            } else {
+              data._idx = i;
+              resolvedItems.push(data);
+              renderCard(i, url, { status: "ok", data, savedInApp: false });
+              if (autoSaveApp) {
+                const ok = await saveOneToApp(i);
+                if (ok) savedIds.add(String(data.id));
+              }
+            }
           } else {
             renderCard(i, url, { status: "err", error: data.error });
           }
@@ -800,22 +945,10 @@
       startBtn.disabled = false;
       if (resolvedItems.length > 0) {
         batchActions.classList.add("visible");
-        if (saveModeSelect.value === "app" && links.length === 1) {
-          await saveOneToApp(resolvedItems[0]._idx);
-        }
       }
-    });
+    }
 
-    saveAllAppBtn.addEventListener("click", async () => {
-      saveAllAppBtn.disabled = true;
-      const orig = saveAllAppBtn.textContent;
-      for (let i = 0; i < resolvedItems.length; i++) {
-        saveAllAppBtn.textContent = `Saving ${i + 1}/${resolvedItems.length}...`;
-        await saveOneToApp(resolvedItems[i]._idx);
-      }
-      saveAllAppBtn.textContent = orig;
-      saveAllAppBtn.disabled = false;
-    });
+    startBtn.addEventListener("click", runFetch);
 
     dlAllBtn.addEventListener("click", async () => {
       dlAllBtn.disabled = true;
@@ -859,19 +992,24 @@
       zipBtn.disabled = false;
     });
 
-    // Saved Library & TikTok-Style Vertical Feed Player
+    // Saved Library, Search, Favorites, Folders & Vertical Feed Player
     const libCount = document.getElementById("libCount");
     const libraryList = document.getElementById("libraryList");
     const storageInfo = document.getElementById("storageInfo");
     const watchFeedBtn = document.getElementById("watchFeedBtn");
     const clearLibBtn = document.getElementById("clearLibBtn");
+    const searchInput = document.getElementById("searchInput");
+    const folderFilter = document.getElementById("folderFilter");
+    const favFilterBtn = document.getElementById("favFilterBtn");
     const feedModal = document.getElementById("feedModal");
     const feedScroll = document.getElementById("feedScroll");
     const feedCounter = document.getElementById("feedCounter");
     const muteToggleBtn = document.getElementById("muteToggleBtn");
     const closeFeedBtn = document.getElementById("closeFeedBtn");
 
-    let libraryItems = [];
+    let allLibraryItems = [];
+    let filteredItems = [];
+    let favOnly = false;
     let feedObserver = null;
     let isMuted = false;
     let activeFeedIdx = 0;
@@ -892,33 +1030,27 @@
     }
 
     function ensureSlideVideo(idx) {
-      const item = libraryItems[idx];
+      const item = filteredItems[idx];
       const video = feedScroll.querySelector(`.feed-slide[data-idx="${idx}"] video`);
       if (!item || !video) return null;
       if (!activeBlobUrls.has(idx)) {
         activeBlobUrls.set(idx, URL.createObjectURL(item.blob));
       }
       const url = activeBlobUrls.get(idx);
-      if (video.getAttribute("src") !== url) {
-        video.src = url;
-      }
+      if (video.getAttribute("src") !== url) video.src = url;
       video.muted = isMuted;
       return video;
     }
 
     function syncSlideWindow(centerIdx) {
       activeFeedIdx = centerIdx;
-      feedCounter.textContent = `${centerIdx + 1} / ${libraryItems.length}`;
+      feedCounter.textContent = `${centerIdx + 1} / ${filteredItems.length}`;
       for (const existingIdx of [...activeBlobUrls.keys()]) {
-        if (Math.abs(existingIdx - centerIdx) > 1) {
-          releaseBlobUrl(existingIdx);
-        }
+        if (Math.abs(existingIdx - centerIdx) > 1) releaseBlobUrl(existingIdx);
       }
       for (let offset = -1; offset <= 1; offset++) {
         const neighbor = centerIdx + offset;
-        if (neighbor >= 0 && neighbor < libraryItems.length) {
-          ensureSlideVideo(neighbor);
-        }
+        if (neighbor >= 0 && neighbor < filteredItems.length) ensureSlideVideo(neighbor);
       }
       feedScroll.querySelectorAll(".feed-slide video").forEach((v) => {
         const idx = Number(v.closest(".feed-slide").dataset.idx);
@@ -939,13 +1071,13 @@
     }
 
     function openFeed(startIdx = 0) {
-      if (libraryItems.length === 0) return;
+      if (filteredItems.length === 0) return;
       if (feedObserver) feedObserver.disconnect();
       for (const idx of [...activeBlobUrls.keys()]) releaseBlobUrl(idx);
       feedScroll.innerHTML = "";
       muteToggleBtn.textContent = isMuted ? "Sound: OFF" : "Sound: ON";
 
-      libraryItems.forEach((item, idx) => {
+      filteredItems.forEach((item, idx) => {
         const slide = document.createElement("div");
         slide.className = "feed-slide";
         slide.dataset.idx = String(idx);
@@ -961,6 +1093,7 @@
               <div class="feed-caption">${escapeHtml(item.title)}</div>
             </div>
             <div class="feed-side-actions">
+              <button class="btn btn-secondary btn-sm btn-fav ${item.favorite ? "active" : ""}" data-feed-fav="${idx}">♥</button>
               <button class="btn btn-danger btn-sm" data-feed-del="${idx}">Delete</button>
             </div>
           </div>`;
@@ -977,15 +1110,19 @@
           }
         });
 
+        slide.querySelector(`[data-feed-fav="${idx}"]`).addEventListener("click", async (e) => {
+          e.stopPropagation();
+          item.favorite = !item.favorite;
+          await updateVideoMeta(item.id, { favorite: item.favorite });
+          e.currentTarget.classList.toggle("active", item.favorite);
+        });
+
         slide.querySelector(`[data-feed-del="${idx}"]`).addEventListener("click", async (e) => {
           e.stopPropagation();
           await deleteVideo(item.id);
           await refreshLibrary();
-          if (libraryItems.length === 0) {
-            closeFeed();
-          } else {
-            openFeed(Math.min(idx, libraryItems.length - 1));
-          }
+          if (filteredItems.length === 0) closeFeed();
+          else openFeed(Math.min(idx, filteredItems.length - 1));
         });
 
         feedScroll.appendChild(slide);
@@ -998,8 +1135,7 @@
         (entries) => {
           for (const entry of entries) {
             if (entry.isIntersecting) {
-              const idx = Number(entry.target.dataset.idx);
-              syncSlideWindow(idx);
+              syncSlideWindow(Number(entry.target.dataset.idx));
             }
           }
         },
@@ -1021,6 +1157,7 @@
       feedScroll.innerHTML = "";
       feedModal.classList.remove("open");
       document.body.style.overflow = "";
+      refreshLibrary();
     }
 
     muteToggleBtn.addEventListener("click", () => {
@@ -1034,26 +1171,34 @@
     watchFeedBtn.addEventListener("click", () => openFeed(0));
 
     async function updateLibBadge() {
-      libraryItems = await listVideos();
-      libCount.textContent = String(libraryItems.length);
-      return libraryItems;
+      allLibraryItems = await listVideos();
+      libCount.textContent = String(allLibraryItems.length);
+      return allLibraryItems;
     }
 
-    async function refreshLibrary() {
-      const items = await updateLibBadge();
-      const { quota } = await getStorageUsage();
-      const totalBlobBytes = items.reduce((sum, it) => sum + (it.blob ? it.blob.size : 0), 0);
-      storageInfo.textContent = `${items.length} video(s) saved • ${formatBytes(totalBlobBytes) || "0 KB"} used` +
-        (quota ? ` (${formatBytes(quota)} browser quota)` : "");
-      watchFeedBtn.disabled = items.length === 0;
+    function applyLibraryFilters() {
+      const q = searchInput.value.trim().toLowerCase();
+      const folderVal = folderFilter.value;
+      filteredItems = allLibraryItems.filter((item) => {
+        if (favOnly && !item.favorite) return false;
+        if (folderVal !== "ALL" && (item.folder || "General") !== folderVal) return false;
+        if (q) {
+          const hay = `${item.author || ""} ${item.title || ""} ${item.folder || ""}`.toLowerCase();
+          if (!hay.includes(q)) return false;
+        }
+        return true;
+      });
+      watchFeedBtn.disabled = filteredItems.length === 0;
+      renderLibraryList();
+    }
 
+    function renderLibraryList() {
       libraryList.innerHTML = "";
-      if (items.length === 0) {
-        libraryList.innerHTML = `<div class="card" style="text-align:center;color:var(--muted);">No videos saved inside the app yet.</div>`;
+      if (filteredItems.length === 0) {
+        libraryList.innerHTML = `<div class="card" style="text-align:center;color:var(--muted);font-size:12.5px;">No matching videos found.</div>`;
         return;
       }
-
-      items.forEach((item, idx) => {
+      filteredItems.forEach((item, idx) => {
         const card = document.createElement("div");
         card.className = "item";
         card.innerHTML = `
@@ -1062,14 +1207,22 @@
             <div class="item-author">
               <span>${escapeHtml(item.author)}</span>
               <span class="q-badge">${escapeHtml(item.quality || "HD")} • ${formatBytes(item.blob ? item.blob.size : 0)}</span>
+              <span class="folder-badge">${escapeHtml(item.folder || "General")}</span>
             </div>
             <div class="item-title">${escapeHtml(item.title)}</div>
           </div>
           <div class="item-actions">
-            <button class="btn btn-cyan btn-sm" data-play>Play Offline</button>
-            <button class="btn btn-danger btn-sm" data-del>Delete</button>
+            <button class="btn btn-cyan btn-sm" data-play>Play</button>
+            <div class="item-actions-row">
+              <button class="btn btn-secondary btn-sm btn-fav ${item.favorite ? "active" : ""}" data-fav title="Favorite">♥</button>
+              <button class="btn btn-danger btn-sm" data-del title="Delete">✕</button>
+            </div>
           </div>`;
         card.querySelector("[data-play]").addEventListener("click", () => openFeed(idx));
+        card.querySelector("[data-fav]").addEventListener("click", async () => {
+          await updateVideoMeta(item.id, { favorite: !item.favorite });
+          await refreshLibrary();
+        });
         card.querySelector("[data-del]").addEventListener("click", async () => {
           await deleteVideo(item.id);
           await refreshLibrary();
@@ -1078,11 +1231,45 @@
       });
     }
 
+    async function refreshLibrary() {
+      const items = await updateLibBadge();
+      const { quota } = await getStorageUsage();
+      const totalBlobBytes = items.reduce((sum, it) => sum + (it.blob ? it.blob.size : 0), 0);
+      storageInfo.textContent = `${items.length} video(s) • ${formatBytes(totalBlobBytes) || "0 KB"} used` +
+        (quota ? ` (${formatBytes(quota)} quota)` : "");
+
+      const currentFolder = folderFilter.value;
+      const folders = [...new Set(items.map(it => it.folder || "General"))].sort();
+      folderFilter.innerHTML = `<option value="ALL">All Folders</option>` +
+        folders.map(f => `<option value="${escapeHtml(f)}">${escapeHtml(f)}</option>`).join("");
+      if (folders.includes(currentFolder)) folderFilter.value = currentFolder;
+
+      applyLibraryFilters();
+    }
+
+    searchInput.addEventListener("input", applyLibraryFilters);
+    folderFilter.addEventListener("change", applyLibraryFilters);
+    favFilterBtn.addEventListener("click", () => {
+      favOnly = !favOnly;
+      favFilterBtn.classList.toggle("active", favOnly);
+      applyLibraryFilters();
+    });
+
     clearLibBtn.addEventListener("click", async () => {
       if (!confirm("Delete all videos saved inside the app?")) return;
       await clearAllVideos();
       await refreshLibrary();
     });
+
+    // Handle Android Share Target (?url=... or ?text=...)
+    const params = new URLSearchParams(window.location.search);
+    const sharedRaw = [params.get("url"), params.get("text"), params.get("title")].filter(Boolean).join(" ");
+    const sharedLinks = extractLinks(sharedRaw);
+    if (sharedLinks.length > 0) {
+      document.getElementById("singleUrl").value = sharedLinks[0];
+      window.history.replaceState({}, "", "/");
+      runFetch();
+    }
 
     updateLibBadge();
   </script>
