@@ -74,7 +74,7 @@
 
     .nav-bar {
       display: grid;
-      grid-template-columns: 1fr 1fr;
+      grid-template-columns: 1fr 1fr auto;
       gap: 6px;
       margin-bottom: 10px;
     }
@@ -318,6 +318,28 @@
       align-items: center;
       justify-content: center;
       margin: 0 auto 10px;
+    }
+
+    .cl-entry {
+      border-left: 2px solid var(--card-border);
+      padding-left: 10px;
+      margin-bottom: 12px;
+    }
+    .cl-entry.latest { border-left-color: var(--accent-2); }
+    .cl-ver {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      font-size: 12.5px;
+      font-weight: 800;
+      margin-bottom: 3px;
+    }
+    .cl-list {
+      margin: 0;
+      padding-left: 16px;
+      color: var(--muted);
+      font-size: 11.5px;
+      line-height: 1.5;
     }
 
     .results { display: grid; grid-template-columns: 1fr; gap: 8px; }
@@ -609,7 +631,8 @@
 
     <div class="nav-bar">
       <button class="nav-btn active" data-view="downloader">Downloader</button>
-      <button class="nav-btn" data-view="library">Saved Library (<span id="libCount">0</span>)</button>
+      <button class="nav-btn" data-view="library">Saved (<span id="libCount">0</span>)</button>
+      <button class="nav-btn" data-view="changelog">Changelog</button>
     </div>
 
     <!-- DOWNLOADER VIEW -->
@@ -705,6 +728,93 @@
           </div>
         </div>
         <div id="libraryList" class="results"></div>
+      </div>
+    </div>
+
+    <!-- CHANGELOG & ROADMAP VIEW -->
+    <div id="view-changelog" class="view">
+      <div class="card">
+        <strong style="font-size:14px;display:block;margin-bottom:8px;">Planned Next (Roadmap)</strong>
+        <ul class="cl-list">
+          <li><strong>Retry Failed</strong> — One-tap button to re-fetch any failed links from a batch.</li>
+          <li><strong>Keep Screen Awake</strong> — Wake Lock during large <code>.txt</code> batches on mobile.</li>
+          <li><strong>Vault Backup / Restore</strong> — Export and import your saved library across devices.</li>
+        </ul>
+      </div>
+
+      <div class="card">
+        <strong style="font-size:14px;display:block;margin-bottom:10px;">Version History</strong>
+
+        <div class="cl-entry latest">
+          <div class="cl-ver"><span>v1.9</span><span class="q-badge">Latest</span></div>
+          <ul class="cl-list">
+            <li>Added this Changelog &amp; Roadmap page to track versions and upcoming features.</li>
+          </ul>
+        </div>
+
+        <div class="cl-entry">
+          <div class="cl-ver"><span>v1.8</span><span class="folder-badge">3a174e2</span></div>
+          <ul class="cl-list">
+            <li>Saved creator profile avatars offline inside IndexedDB.</li>
+            <li>Tap any creator's avatar or <code>@username</code> to pop up their profile picture and filter their videos.</li>
+          </ul>
+        </div>
+
+        <div class="cl-entry">
+          <div class="cl-ver"><span>v1.7</span><span class="folder-badge">2a7f7a5</span></div>
+          <ul class="cl-list">
+            <li>Added confirmation alert to <strong>Clear</strong> and disabled it while fetching.</li>
+          </ul>
+        </div>
+
+        <div class="cl-entry">
+          <div class="cl-ver"><span>v1.6</span><span class="folder-badge">e0fce70 / 57b3433</span></div>
+          <ul class="cl-list">
+            <li>Simplified UI: removed dropdowns and folders; always downloads HD and saves inside app.</li>
+          </ul>
+        </div>
+
+        <div class="cl-entry">
+          <div class="cl-ver"><span>v1.5</span><span class="folder-badge">bb59f21</span></div>
+          <ul class="cl-list">
+            <li>120Hz GPU-accelerated transitions and <code>±2</code> video preloading in feed.</li>
+          </ul>
+        </div>
+
+        <div class="cl-entry">
+          <div class="cl-ver"><span>v1.4</span><span class="folder-badge">d6bde58</span></div>
+          <ul class="cl-list">
+            <li>Added Android Share Target, auto-save on fetch, duplicate skipping, 4-digit numeric PIN keypad, Search, and Favorites (<code>♥</code>).</li>
+          </ul>
+        </div>
+
+        <div class="cl-entry">
+          <div class="cl-ver"><span>v1.3</span><span class="folder-badge">b13c748</span></div>
+          <ul class="cl-list">
+            <li>Compact mobile UI tuned for Oppo Find X6.</li>
+          </ul>
+        </div>
+
+        <div class="cl-entry">
+          <div class="cl-ver"><span>v1.2</span><span class="folder-badge">791a020</span></div>
+          <ul class="cl-list">
+            <li>TikTok-style vertical snap-scroll offline feed player.</li>
+          </ul>
+        </div>
+
+        <div class="cl-entry">
+          <div class="cl-ver"><span>v1.1</span><span class="folder-badge">0f0a5df</span></div>
+          <ul class="cl-list">
+            <li>Installable Mobile PWA + private IndexedDB in-app video vault (never saves to Gallery).</li>
+          </ul>
+        </div>
+
+        <div class="cl-entry">
+          <div class="cl-ver"><span>v1.0</span><span class="folder-badge">ff60a42</span></div>
+          <ul class="cl-list">
+            <li>Initial release: Single Link, Paste Many, and <code>.txt</code> batch TikTok downloader on Vercel.</li>
+          </ul>
+        </div>
       </div>
     </div>
   </div>
