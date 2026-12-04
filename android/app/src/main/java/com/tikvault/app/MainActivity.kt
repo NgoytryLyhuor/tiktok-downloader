@@ -20,6 +20,8 @@ import com.tikvault.app.ui.DownloadFragment
 import com.tikvault.app.ui.SavedFragment
 import com.tikvault.app.ui.TikTokBrowserFragment
 import com.tikvault.app.worker.DownloadWorker
+import java.io.File
+import java.util.UUID
 
 class MainActivity : AppCompatActivity() {
 
@@ -71,8 +73,12 @@ class MainActivity : AppCompatActivity() {
 
     fun enqueueBackgroundDownload(urls: List<String>) {
         if (urls.isEmpty()) return
+        val queueDir = File(filesDir, "vault").apply { mkdirs() }
+        val queueFile = File(queueDir, "queue_${UUID.randomUUID()}.txt")
+        queueFile.writeText(urls.joinToString("\n"))
+
         val req = OneTimeWorkRequestBuilder<DownloadWorker>()
-            .setInputData(workDataOf(DownloadWorker.KEY_URLS to urls.toTypedArray()))
+            .setInputData(workDataOf(DownloadWorker.KEY_QUEUE_FILE to queueFile.absolutePath))
             .build()
         WorkManager.getInstance(this).enqueue(req)
         Toast.makeText(this, "Queued ${urls.size} video(s) in background", Toast.LENGTH_SHORT).show()

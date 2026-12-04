@@ -23,6 +23,7 @@ class DownloadWorker(
 
     companion object {
         const val KEY_URLS = "urls"
+        const val KEY_QUEUE_FILE = "queue_file"
         const val KEY_DONE = "done"
         const val KEY_TOTAL = "total"
         const val KEY_SAVED = "saved"
@@ -34,7 +35,15 @@ class DownloadWorker(
     }
 
     override suspend fun doWork(): Result {
-        val urls = inputData.getStringArray(KEY_URLS)?.toList().orEmpty()
+        val queuePath = inputData.getString(KEY_QUEUE_FILE)
+        val urls = if (!queuePath.isNullOrBlank()) {
+            val f = File(queuePath)
+            val lines = if (f.exists()) f.readLines().map { it.trim() }.filter { it.isNotBlank() } else emptyList()
+            f.delete()
+            lines
+        } else {
+            inputData.getStringArray(KEY_URLS)?.toList().orEmpty()
+        }
         if (urls.isEmpty()) return Result.success()
 
         ensureChannel()

@@ -116,7 +116,8 @@ class TikTokBrowserFragment : Fragment() {
             """.trimIndent()
 
             binding.tiktokWebView.evaluateJavascript(js) { resultJson ->
-                val unquoted = gson.fromJson(resultJson, String::class.java) ?: "[]"
+                if (_binding == null || !isAdded) return@evaluateJavascript
+                val unquoted = runCatching { gson.fromJson(resultJson, String::class.java) }.getOrNull() ?: "[]"
                 val type = object : TypeToken<List<String>>() {}.type
                 val urls: List<String> = runCatching { gson.fromJson<List<String>>(unquoted, type) }.getOrDefault(emptyList())
                 binding.browserCountText.text = "Found ${urls.size} video link(s)"
