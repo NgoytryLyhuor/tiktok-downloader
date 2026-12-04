@@ -311,17 +311,67 @@
       justify-content: flex-end;
     }
 
-    /* PIN Lock Gate */
+    /* PIN Lock Keypad */
     .pin-gate {
       text-align: center;
-      padding: 24px 16px;
+      padding: 18px 14px;
     }
-    .pin-gate input {
-      max-width: 160px;
-      text-align: center;
+    .pin-dots {
+      display: flex;
+      justify-content: center;
+      gap: 12px;
+      margin: 14px 0 16px;
+    }
+    .pin-dot {
+      width: 12px;
+      height: 12px;
+      border-radius: 50%;
+      border: 1.5px solid var(--muted);
+      background: transparent;
+      transition: transform 0.12s cubic-bezier(0.22, 1, 0.36, 1), background 0.12s ease, border-color 0.12s ease;
+    }
+    .pin-dot.filled {
+      background: var(--accent-2);
+      border-color: var(--accent-2);
+      transform: scale(1.18);
+    }
+    .pin-dots.shake {
+      animation: pinShake 0.28s ease;
+    }
+    @keyframes pinShake {
+      0%, 100% { transform: translateX(0); }
+      25% { transform: translateX(-7px); }
+      75% { transform: translateX(7px); }
+    }
+    .pin-pad {
+      display: grid;
+      grid-template-columns: repeat(3, 60px);
+      justify-content: center;
+      gap: 10px;
+      margin: 0 auto;
+    }
+    .pin-key {
+      height: 48px;
+      border-radius: 14px;
+      border: 1px solid var(--card-border);
+      background: #0f131d;
+      color: var(--text);
       font-size: 18px;
-      letter-spacing: 6px;
-      margin: 10px auto;
+      font-weight: 700;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      transition: transform 0.1s cubic-bezier(0.22, 1, 0.36, 1), background 0.1s ease;
+      user-select: none;
+    }
+    .pin-key:active {
+      transform: scale(0.92);
+      background: rgba(37, 244, 238, 0.16);
+    }
+    .pin-key.fn {
+      font-size: 12px;
+      color: var(--muted);
     }
 
     /* TikTok-style 120Hz GPU-accelerated Vertical Scroll Feed */
@@ -518,13 +568,32 @@
     <!-- SAVED LIBRARY VIEW -->
     <div id="view-library" class="view">
       <div id="pinGate" class="card pin-gate" style="display:none;">
-        <strong style="font-size:15px;">Saved Library Locked</strong>
-        <p class="subtitle" style="margin-top:4px;">Enter your 4-digit PIN to view saved videos</p>
-        <input id="pinUnlockInput" type="password" inputmode="numeric" maxlength="4" placeholder="••••" />
-        <div class="btn-row" style="justify-content:center;">
-          <button id="pinUnlockBtn" class="btn btn-primary btn-sm">Unlock</button>
+        <strong id="pinTitle" style="font-size:15px;">Saved Library Locked</strong>
+        <p id="pinSubtitle" class="subtitle" style="margin-top:3px;">Tap your 4-digit PIN</p>
+        <div id="pinDots" class="pin-dots">
+          <span class="pin-dot"></span>
+          <span class="pin-dot"></span>
+          <span class="pin-dot"></span>
+          <span class="pin-dot"></span>
         </div>
-        <p id="pinError" class="subtitle" style="color:var(--err);margin-top:6px;display:none;">Incorrect PIN</p>
+        <div id="pinPad" class="pin-pad">
+          <button class="pin-key" data-digit="1">1</button>
+          <button class="pin-key" data-digit="2">2</button>
+          <button class="pin-key" data-digit="3">3</button>
+          <button class="pin-key" data-digit="4">4</button>
+          <button class="pin-key" data-digit="5">5</button>
+          <button class="pin-key" data-digit="6">6</button>
+          <button class="pin-key" data-digit="7">7</button>
+          <button class="pin-key" data-digit="8">8</button>
+          <button class="pin-key" data-digit="9">9</button>
+          <button class="pin-key fn" data-action="clear">Clear</button>
+          <button class="pin-key" data-digit="0">0</button>
+          <button class="pin-key fn" data-action="back">⌫</button>
+        </div>
+        <p id="pinError" class="subtitle" style="color:var(--err);margin-top:10px;display:none;">Incorrect PIN</p>
+        <div id="pinCancelWrap" style="margin-top:10px;display:none;">
+          <button id="pinCancelBtn" class="btn btn-secondary btn-sm">Cancel</button>
+        </div>
       </div>
 
       <div id="libraryContent">
@@ -598,9 +667,11 @@
       installBanner.classList.remove("visible");
     });
 
-    // PIN Lock helpers
+    // PIN Lock Keypad helpers
     const PIN_KEY = "tikvault_pin_hash";
     let libraryUnlocked = false;
+    let pinMode = "unlock"; // "unlock" | "set" | "remove"
+    let pinBuffer = "";
 
     async function hashPin(pin) {
       const buf = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(pin));
@@ -609,15 +680,45 @@
 
     const pinGate = document.getElementById("pinGate");
     const libraryContent = document.getElementById("libraryContent");
-    const pinUnlockInput = document.getElementById("pinUnlockInput");
-    const pinUnlockBtn = document.getElementById("pinUnlockBtn");
+    const pinTitle = document.getElementById("pinTitle");
+    const pinSubtitle = document.getElementById("pinSubtitle");
+    const pinDotsEl = document.getElementById("pinDots");
+    const pinDotEls = pinDotsEl.querySelectorAll(".pin-dot");
     const pinError = document.getElementById("pinError");
+    const pinCancelWrap = document.getElementById("pinCancelWrap");
+    const pinCancelBtn = document.getElementById("pinCancelBtn");
     const pinConfigBtn = document.getElementById("pinConfigBtn");
 
     function updatePinBtnLabel() {
       pinConfigBtn.textContent = localStorage.getItem(PIN_KEY) ? "PIN: ON" : "Set PIN";
     }
     updatePinBtnLabel();
+
+    function renderPinDots() {
+      pinDotEls.forEach((dot, i) => dot.classList.toggle("filled", i < pinBuffer.length));
+    }
+
+    function openPinKeypad(mode) {
+      pinMode = mode;
+      pinBuffer = "";
+      renderPinDots();
+      pinError.style.display = "none";
+      if (mode === "set") {
+        pinTitle.textContent = "Set 4-Digit PIN";
+        pinSubtitle.textContent = "Choose a passcode to lock Saved Library";
+        pinCancelWrap.style.display = "block";
+      } else if (mode === "remove") {
+        pinTitle.textContent = "Remove PIN Lock";
+        pinSubtitle.textContent = "Tap your current 4-digit PIN to disable";
+        pinCancelWrap.style.display = "block";
+      } else {
+        pinTitle.textContent = "Saved Library Locked";
+        pinSubtitle.textContent = "Tap your 4-digit PIN";
+        pinCancelWrap.style.display = "none";
+      }
+      pinGate.style.display = "block";
+      libraryContent.style.display = "none";
+    }
 
     function checkLibraryLock() {
       const hasPin = Boolean(localStorage.getItem(PIN_KEY));
@@ -626,55 +727,70 @@
         libraryContent.style.display = "block";
         refreshLibrary();
       } else {
-        pinGate.style.display = "block";
-        libraryContent.style.display = "none";
-        pinError.style.display = "none";
-        pinUnlockInput.value = "";
+        openPinKeypad("unlock");
       }
     }
 
-    pinUnlockBtn.addEventListener("click", async () => {
-      const entered = pinUnlockInput.value.trim();
-      if (!/^\d{4}$/.test(entered)) {
-        pinError.textContent = "Enter 4 digits";
-        pinError.style.display = "block";
+    async function submitPinBuffer() {
+      const entered = pinBuffer;
+      if (pinMode === "set") {
+        localStorage.setItem(PIN_KEY, await hashPin(entered));
+        libraryUnlocked = true;
+        updatePinBtnLabel();
+        checkLibraryLock();
         return;
       }
       const hashed = await hashPin(entered);
       if (hashed === localStorage.getItem(PIN_KEY)) {
-        libraryUnlocked = true;
+        if (pinMode === "remove") {
+          localStorage.removeItem(PIN_KEY);
+          libraryUnlocked = false;
+          updatePinBtnLabel();
+        } else {
+          libraryUnlocked = true;
+        }
         checkLibraryLock();
       } else {
         pinError.textContent = "Incorrect PIN";
         pinError.style.display = "block";
+        pinDotsEl.classList.remove("shake");
+        void pinDotsEl.offsetWidth;
+        pinDotsEl.classList.add("shake");
+        pinBuffer = "";
+        setTimeout(renderPinDots, 240);
+      }
+    }
+
+    document.getElementById("pinPad").addEventListener("click", (e) => {
+      const btn = e.target.closest(".pin-key");
+      if (!btn) return;
+      pinError.style.display = "none";
+      const digit = btn.dataset.digit;
+      const action = btn.dataset.action;
+      if (digit !== undefined) {
+        if (pinBuffer.length < 4) {
+          pinBuffer += digit;
+          renderPinDots();
+          if (pinBuffer.length === 4) {
+            setTimeout(submitPinBuffer, 120);
+          }
+        }
+      } else if (action === "back") {
+        pinBuffer = pinBuffer.slice(0, -1);
+        renderPinDots();
+      } else if (action === "clear") {
+        pinBuffer = "";
+        renderPinDots();
       }
     });
 
-    pinConfigBtn.addEventListener("click", async () => {
-      const existing = localStorage.getItem(PIN_KEY);
-      if (existing) {
-        const choice = prompt("Enter current 4-digit PIN to remove it (or leave blank to cancel):");
-        if (!choice) return;
-        if ((await hashPin(choice.trim())) === existing) {
-          localStorage.removeItem(PIN_KEY);
-          libraryUnlocked = false;
-          updatePinBtnLabel();
-          alert("PIN lock removed.");
-        } else {
-          alert("Incorrect PIN.");
-        }
-      } else {
-        const pin = prompt("Set a 4-digit PIN to lock your Saved Library:");
-        if (!pin) return;
-        if (!/^\d{4}$/.test(pin.trim())) {
-          alert("PIN must be exactly 4 digits (0-9).");
-          return;
-        }
-        localStorage.setItem(PIN_KEY, await hashPin(pin.trim()));
-        libraryUnlocked = true;
-        updatePinBtnLabel();
-        alert("PIN lock enabled!");
-      }
+    pinCancelBtn.addEventListener("click", () => {
+      pinGate.style.display = "none";
+      libraryContent.style.display = "block";
+    });
+
+    pinConfigBtn.addEventListener("click", () => {
+      openPinKeypad(localStorage.getItem(PIN_KEY) ? "remove" : "set");
     });
 
     // Main View Switcher
