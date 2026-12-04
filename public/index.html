@@ -498,23 +498,6 @@
           </div>
         </div>
 
-        <div class="options-row">
-          <div>
-            <label class="opt-label" for="qualitySelect">Quality</label>
-            <select id="qualitySelect">
-              <option value="hd" selected>HD (No Watermark)</option>
-              <option value="sd">Standard (Smaller)</option>
-            </select>
-          </div>
-          <div>
-            <label class="opt-label" for="saveModeSelect">Save Mode</label>
-            <select id="saveModeSelect">
-              <option value="app" selected>Auto-Save Inside App</option>
-              <option value="device">Download to Device</option>
-            </select>
-          </div>
-        </div>
-
         <div style="margin-top:8px;">
           <label class="opt-label" for="folderInput">Folder Name (optional)</label>
           <input id="folderInput" type="text" value="General" placeholder="e.g. General, Favorites, Music..." />
@@ -532,11 +515,6 @@
           </div>
           <div class="bar-bg"><div id="barFill" class="bar-fill"></div></div>
         </div>
-      </div>
-
-      <div id="batchActions" class="batch-actions">
-        <button id="dlAllBtn" class="btn btn-secondary btn-sm">Download All MP4</button>
-        <button id="zipBtn" class="btn btn-secondary btn-sm">Export .ZIP</button>
       </div>
 
       <div id="results" class="results"></div>
@@ -782,24 +760,16 @@
 
     const startBtn = document.getElementById("startBtn");
     const clearBtn = document.getElementById("clearBtn");
-    const qualitySelect = document.getElementById("qualitySelect");
-    const saveModeSelect = document.getElementById("saveModeSelect");
     const folderInput = document.getElementById("folderInput");
     const resultsEl = document.getElementById("results");
     const progressWrap = document.getElementById("progressWrap");
     const progressText = document.getElementById("progressText");
     const progressPct = document.getElementById("progressPct");
     const barFill = document.getElementById("barFill");
-    const batchActions = document.getElementById("batchActions");
-    const dlAllBtn = document.getElementById("dlAllBtn");
-    const zipBtn = document.getElementById("zipBtn");
-
-    function getChosenUrl(item) {
-      return qualitySelect.value === "sd" ? (item.sdUrl || item.videoUrl) : (item.hdUrl || item.videoUrl);
-    }
 
     function buildDownloadHref(item) {
-      return `/api/download?url=${encodeURIComponent(getChosenUrl(item))}&filename=${encodeURIComponent(item.filename)}`;
+      const bestUrl = item.hdUrl || item.videoUrl;
+      return `/api/download?url=${encodeURIComponent(bestUrl)}&filename=${encodeURIComponent(item.filename)}`;
     }
 
     clearBtn.addEventListener("click", () => {
@@ -811,7 +781,6 @@
       resultsEl.innerHTML = "";
       resolvedItems = [];
       progressWrap.classList.remove("visible");
-      batchActions.classList.remove("visible");
     });
 
     function renderCard(idx, sourceUrl, state) {
@@ -838,23 +807,17 @@
           </div>`;
       } else if (state.status === "ok") {
         const d = state.data;
-        const sizeLabel = formatBytes(qualitySelect.value === "sd" ? d.sdSize : (d.hdSize || d.size));
-        const qLabel = qualitySelect.value === "sd" ? "SD" : d.quality;
+        const sizeLabel = formatBytes(d.hdSize || d.size);
         card.innerHTML = `
           ${d.cover ? `<img class="thumb" src="${d.cover}" alt="" loading="lazy" />` : ""}
           <div class="item-info">
             <div class="item-author">
               <span>${escapeHtml(d.author)}</span>
-              <span class="q-badge">${qLabel}${sizeLabel ? " • " + sizeLabel : ""}</span>
+              <span class="q-badge">${d.quality}${sizeLabel ? " • " + sizeLabel : ""}</span>
             </div>
             <div class="item-title">${escapeHtml(d.title)}</div>
-            <span class="status-pill ok" id="pill-${idx}">${state.savedInApp ? "Saved in App ✓" : "Ready"}</span>
-          </div>
-          <div class="item-actions">
-            <button class="btn btn-cyan btn-sm" data-save-idx="${idx}" ${state.savedInApp ? "disabled" : ""}>${state.savedInApp ? "Saved ✓" : "Save"}</button>
-            <a class="btn btn-secondary btn-sm" href="${buildDownloadHref(d)}" download="${escapeHtml(d.filename)}">MP4</a>
+            <span class="status-pill ok" id="pill-${idx}">${state.savedInApp ? "Saved in App ✓" : "Saving..."}</span>
           </div>`;
-        card.querySelector(`[data-save-idx="${idx}"]`).addEventListener("click", () => saveOneToApp(idx));
       } else {
         card.innerHTML = `
           <div class="item-info">
@@ -869,8 +832,6 @@
       const item = resolvedItems.find(r => r._idx === idx);
       if (!item) return false;
       const pill = document.getElementById(`pill-${idx}`);
-      const btn = document.querySelector(`[data-save-idx="${idx}"]`);
-      if (btn) btn.disabled = true;
       if (pill) pill.textContent = "Saving...";
       try {
         const res = await fetch(buildDownloadHref(item));
@@ -882,13 +843,12 @@
           author: item.author,
           title: item.title,
           cover: item.cover,
-          quality: qualitySelect.value === "sd" ? "SD" : item.quality,
+          quality: item.quality,
           folder: folderName,
           filename: item.filename,
           blob,
         });
         if (pill) pill.textContent = "Saved in App ✓";
-        if (btn) btn.textContent = "Saved ✓";
         await updateLibBadge();
         return true;
       } catch {
@@ -896,7 +856,6 @@
           pill.className = "status-pill err";
           pill.textContent = "Save failed";
         }
-        if (btn) btn.disabled = false;
         return false;
       }
     }
@@ -916,11 +875,9 @@
       resultsEl.innerHTML = "";
       resolvedItems = [];
       startBtn.disabled = true;
-      batchActions.classList.remove("visible");
       progressWrap.classList.add("visible");
 
       const savedIds = await getSavedIdSet();
-      const autoSaveApp = saveModeSelect.value === "app";
 
       let done = 0;
       const updateProgress = () => {
@@ -934,7 +891,7 @@
       for (let i = 0; i < links.length; i++) {
         const url = links[i];
         const urlVidId = extractVideoIdFromUrl(url);
-        if (autoSaveApp && urlVidId && savedIds.has(urlVidId)) {
+        if (urlVidId && savedIds.has(urlVidId)) {
           renderCard(i, url, { status: "skipped" });
           done++;
           updateProgress();
@@ -950,16 +907,14 @@
           });
           const data = await res.json();
           if (data.ok) {
-            if (autoSaveApp && savedIds.has(String(data.id))) {
+            if (savedIds.has(String(data.id))) {
               renderCard(i, url, { status: "skipped" });
             } else {
               data._idx = i;
               resolvedItems.push(data);
               renderCard(i, url, { status: "ok", data, savedInApp: false });
-              if (autoSaveApp) {
-                const ok = await saveOneToApp(i);
-                if (ok) savedIds.add(String(data.id));
-              }
+              const ok = await saveOneToApp(i);
+              if (ok) savedIds.add(String(data.id));
             }
           } else {
             renderCard(i, url, { status: "err", error: data.error });
@@ -972,54 +927,9 @@
       }
 
       startBtn.disabled = false;
-      if (resolvedItems.length > 0) {
-        batchActions.classList.add("visible");
-      }
     }
 
     startBtn.addEventListener("click", runFetch);
-
-    dlAllBtn.addEventListener("click", async () => {
-      dlAllBtn.disabled = true;
-      for (const item of resolvedItems) {
-        const a = document.createElement("a");
-        a.href = buildDownloadHref(item);
-        a.download = item.filename;
-        document.body.appendChild(a);
-        a.click();
-        a.remove();
-        await new Promise(r => setTimeout(r, 900));
-      }
-      dlAllBtn.disabled = false;
-    });
-
-    zipBtn.addEventListener("click", async () => {
-      if (typeof JSZip === "undefined") {
-        alert("ZIP library is still loading. Try again in a moment.");
-        return;
-      }
-      zipBtn.disabled = true;
-      const origText = zipBtn.textContent;
-      const zip = new JSZip();
-      for (let i = 0; i < resolvedItems.length; i++) {
-        const item = resolvedItems[i];
-        zipBtn.textContent = `Packing ${i + 1}/${resolvedItems.length}...`;
-        try {
-          const res = await fetch(buildDownloadHref(item));
-          if (res.ok) zip.file(item.filename, await res.blob());
-        } catch {}
-      }
-      zipBtn.textContent = "Creating ZIP...";
-      const content = await zip.generateAsync({ type: "blob" });
-      const a = document.createElement("a");
-      a.href = URL.createObjectURL(content);
-      a.download = `tiktok_videos_${resolvedItems.length}.zip`;
-      document.body.appendChild(a);
-      a.click();
-      a.remove();
-      zipBtn.textContent = origText;
-      zipBtn.disabled = false;
-    });
 
     // Saved Library, Search, Favorites, Folders & Vertical Feed Player
     const libCount = document.getElementById("libCount");
