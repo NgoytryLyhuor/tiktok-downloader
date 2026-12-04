@@ -25,7 +25,13 @@ class TikTokBrowserFragment : Fragment() {
     private val binding get() = _binding!!
     private val handler = Handler(Looper.getMainLooper())
     private var autoScrolling = false
+    private var desktopMode = true
     private val gson = Gson()
+
+    companion object {
+        private const val UA_DESKTOP = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0.0.0 Safari/537.36"
+        private const val UA_MOBILE = "Mozilla/5.0 (Linux; Android 14; OPPO Find X6) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0.0.0 Mobile Safari/537.36"
+    }
 
     private val scrollRunnable = object : Runnable {
         override fun run() {
@@ -48,13 +54,20 @@ class TikTokBrowserFragment : Fragment() {
         cm.setAcceptCookie(true)
         cm.setAcceptThirdPartyCookies(binding.tiktokWebView, true)
 
-        binding.tiktokWebView.settings.apply {
-            javaScriptEnabled = true
-            domStorageEnabled = true
-            useWideViewPort = true
-            loadWithOverviewMode = true
-            userAgentString = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0.0.0 Safari/537.36"
+        fun applyWebMode() {
+            binding.tiktokWebView.settings.apply {
+                javaScriptEnabled = true
+                domStorageEnabled = true
+                setSupportZoom(true)
+                builtInZoomControls = true
+                displayZoomControls = false
+                useWideViewPort = desktopMode
+                loadWithOverviewMode = desktopMode
+                userAgentString = if (desktopMode) UA_DESKTOP else UA_MOBILE
+            }
+            binding.modeToggleBtn.text = if (desktopMode) "Desktop" else "Mobile"
         }
+        applyWebMode()
 
         binding.tiktokWebView.webViewClient = object : WebViewClient() {
             override fun shouldOverrideUrlLoading(view: WebView?, request: WebResourceRequest?): Boolean {
@@ -79,6 +92,12 @@ class TikTokBrowserFragment : Fragment() {
 
         if (binding.tiktokWebView.url.isNullOrBlank()) {
             navigateToInput()
+        }
+
+        binding.modeToggleBtn.setOnClickListener {
+            desktopMode = !desktopMode
+            applyWebMode()
+            binding.tiktokWebView.reload()
         }
 
         binding.usernameGoBtn.setOnClickListener { navigateToInput() }
