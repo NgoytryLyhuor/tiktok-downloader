@@ -1,6 +1,7 @@
 const DB_NAME = "tiktok_vault";
 const DB_VERSION = 1;
 const STORE_NAME = "videos";
+const SEVEN_DAYS_MS = 7 * 24 * 60 * 60 * 1000;
 
 function openDB() {
   return new Promise((resolve, reject) => {
@@ -47,7 +48,7 @@ export async function saveVideo(record) {
     const tx = db.transaction(STORE_NAME, "readwrite");
     tx.objectStore(STORE_NAME).put({
       favorite: false,
-      folder: "General",
+      deletedAt: null,
       ...record,
       savedAt: record.savedAt || Date.now(),
     });
@@ -60,8 +61,13 @@ export async function getSavedIdSet() {
   const db = await openDB();
   return new Promise((resolve, reject) => {
     const tx = db.transaction(STORE_NAME, "readonly");
-    const req = tx.objectStore(STORE_NAME).getAllKeys();
-    req.onsuccess = () => resolve(new Set((req.result || []).map(String)));
+    const req = tx.objectStore(STORE_NAME).getAll();
+    req.onsuccess = () => {
+      const activeIds = (req.result || [])
+        .filter((it) => !it.deletedAt)
+        .map((it) => String(it.id));
+      resolve(new Set(activeIds));
+    };
     req.onerror = () => reject(req.error);
   });
 }
@@ -82,7 +88,27 @@ export async function updateVideoMeta(id, patch) {
   });
 }
 
+export async function purgeExpiredTrash() {
+  const db = await openDB();
+  const cutoff = Date.now() - SEVEN_DAYS_MS;
+  return new Promise((resolve, reject) => {
+    const tx = db.transaction(STORE_NAME, "readwrite");
+    const store = tx.objectStore(STORE_NAME);
+    const req = store.getAll();
+    req.onsuccess = () => {
+      for (const item of req.result || []) {
+        if (item.deletedAt && item.deletedAt <= cutoff) {
+          store.delete(item.id);
+        }
+      }
+    };
+    tx.oncomplete = () => resolve(true);
+    tx.onerror = () => reject(tx.error);
+  });
+}
+
 export async function listVideos() {
+  await purgeExpiredTrash();
   const db = await openDB();
   return new Promise((resolve, reject) => {
     const tx = db.transaction(STORE_NAME, "readonly");
@@ -96,6 +122,33 @@ export async function listVideos() {
   });
 }
 
+export async function softDeleteVideo(id) {
+  return updateVideoMeta(id, { deletedAt: Date.now() });
+}
+
+export async function restoreVideo(id) {
+  return updateVideoMeta(id, { deletedAt: null });
+}
+
+export async function softDeleteAll() {
+  const db = await openDB();
+  const now = Date.now();
+  return new Promise((resolve, reject) => {
+    const tx = db.transaction(STORE_NAME, "readwrite");
+    const store = tx.objectStore(STORE_NAME);
+    const req = store.getAll();
+    req.onsuccess = () => {
+      for (const item of req.result || []) {
+        if (!item.deletedAt) {
+          store.put({ ...item, deletedAt: now });
+        }
+      }
+    };
+    tx.oncomplete = () => resolve(true);
+    tx.onerror = () => reject(tx.error);
+  });
+}
+
 export async function deleteVideo(id) {
   const db = await openDB();
   return new Promise((resolve, reject) => {
@@ -106,11 +159,17 @@ export async function deleteVideo(id) {
   });
 }
 
-export async function clearAllVideos() {
+export async function emptyTrash() {
   const db = await openDB();
   return new Promise((resolve, reject) => {
     const tx = db.transaction(STORE_NAME, "readwrite");
-    tx.objectStore(STORE_NAME).clear();
+    const store = tx.objectStore(STORE_NAME);
+    const req = store.getAll();
+    req.onsuccess = () => {
+      for (const item of req.result || []) {
+        if (item.deletedAt) store.delete(item.id);
+      }
+    };
     tx.oncomplete = () => resolve(true);
     tx.onerror = () => reject(tx.error);
   });

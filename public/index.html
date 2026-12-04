@@ -225,7 +225,7 @@
 
     .lib-filters {
       display: grid;
-      grid-template-columns: 1fr auto;
+      grid-template-columns: 1fr auto auto;
       gap: 6px;
       margin-top: 10px;
       align-items: center;
@@ -712,6 +712,7 @@
           <div class="lib-filters">
             <input id="searchInput" type="search" placeholder="Search @author or caption..." />
             <button id="favFilterBtn" class="btn btn-secondary btn-sm btn-fav" title="Favorites only">♥</button>
+            <button id="trashFilterBtn" class="btn btn-secondary btn-sm" title="Recently Deleted (7 days)">Trash (<span id="trashCount">0</span>)</button>
           </div>
         </div>
         <div id="libraryList" class="results"></div>
@@ -733,7 +734,14 @@
         <strong style="font-size:14px;display:block;margin-bottom:10px;">Version History</strong>
 
         <div class="cl-entry latest">
-          <div class="cl-ver"><span>v1.13</span><span class="q-badge">Latest</span></div>
+          <div class="cl-ver"><span>v1.14</span><span class="q-badge">Latest</span></div>
+          <ul class="cl-list">
+            <li>Added 7-day <strong>Trash</strong> folder: deleted videos can be restored within 7 days before permanent auto-deletion.</li>
+          </ul>
+        </div>
+
+        <div class="cl-entry">
+          <div class="cl-ver"><span>v1.13</span><span class="folder-badge">cc26818</span></div>
           <ul class="cl-list">
             <li>Removed PIN lock for faster direct access to Saved Library.</li>
           </ul>
@@ -865,7 +873,18 @@
   </div>
 
   <script type="module">
-    import { saveVideo, listVideos, getSavedIdSet, updateVideoMeta, deleteVideo, clearAllVideos, getStorageUsage } from "/storage.js";
+    import {
+      saveVideo,
+      listVideos,
+      getSavedIdSet,
+      updateVideoMeta,
+      softDeleteVideo,
+      restoreVideo,
+      softDeleteAll,
+      deleteVideo,
+      emptyTrash,
+      getStorageUsage,
+    } from "/storage.js";
 
     if ("serviceWorker" in navigator) {
       navigator.serviceWorker.register("/sw.js").catch(() => {});
@@ -1174,6 +1193,8 @@
     const clearLibBtn = document.getElementById("clearLibBtn");
     const searchInput = document.getElementById("searchInput");
     const favFilterBtn = document.getElementById("favFilterBtn");
+    const trashFilterBtn = document.getElementById("trashFilterBtn");
+    const trashCount = document.getElementById("trashCount");
     const feedModal = document.getElementById("feedModal");
     const feedScroll = document.getElementById("feedScroll");
     const feedCounter = document.getElementById("feedCounter");
@@ -1284,8 +1305,10 @@
     });
 
     let allLibraryItems = [];
+    let trashItems = [];
     let filteredItems = [];
     let favOnly = false;
+    let trashMode = false;
     let feedObserver = null;
     let isMuted = false;
     let activeFeedIdx = 0;
@@ -1473,9 +1496,9 @@
     feedDelBtn.addEventListener("click", async () => {
       const item = filteredItems[activeFeedIdx];
       if (!item) return;
-      if (!confirm(`Delete "${item.author}" video from Saved Library?`)) return;
+      if (!confirm(`Move "${item.author}" video to Trash? (Auto-deletes after 7 days)`)) return;
       const prevIdx = activeFeedIdx;
-      await deleteVideo(item.id);
+      await softDeleteVideo(item.id);
       await refreshLibrary();
       if (filteredItems.length === 0) closeFeed();
       else openFeed(Math.min(prevIdx, filteredItems.length - 1));
@@ -1492,64 +1515,104 @@
     watchFeedBtn.addEventListener("click", () => openFeed(0));
 
     async function updateLibBadge() {
-      allLibraryItems = await listVideos();
+      const everything = await listVideos();
+      allLibraryItems = everything.filter((it) => !it.deletedAt);
+      trashItems = everything.filter((it) => Boolean(it.deletedAt));
       libCount.textContent = String(allLibraryItems.length);
+      trashCount.textContent = String(trashItems.length);
       return allLibraryItems;
     }
 
     function applyLibraryFilters() {
       const q = searchInput.value.trim().toLowerCase();
-      filteredItems = allLibraryItems.filter((item) => {
-        if (favOnly && !item.favorite) return false;
+      const sourceList = trashMode ? trashItems : allLibraryItems;
+      filteredItems = sourceList.filter((item) => {
+        if (!trashMode && favOnly && !item.favorite) return false;
         if (q) {
           const hay = `${item.author || ""} ${item.title || ""}`.toLowerCase();
           if (!hay.includes(q)) return false;
         }
         return true;
       });
-      watchFeedBtn.disabled = filteredItems.length === 0;
+      watchFeedBtn.disabled = trashMode || filteredItems.length === 0;
+      clearLibBtn.textContent = trashMode ? "Empty Trash" : "Clear";
       renderLibraryList();
+    }
+
+    function daysLeftLabel(deletedAt) {
+      const msLeft = (deletedAt + 7 * 24 * 60 * 60 * 1000) - Date.now();
+      const days = Math.max(1, Math.ceil(msLeft / (24 * 60 * 60 * 1000)));
+      return `${days}d left`;
     }
 
     function renderLibraryList() {
       libraryList.innerHTML = "";
       if (filteredItems.length === 0) {
-        libraryList.innerHTML = `<div class="card" style="text-align:center;color:var(--muted);font-size:12.5px;">No matching videos found.</div>`;
+        libraryList.innerHTML = `<div class="card" style="text-align:center;color:var(--muted);font-size:12.5px;">${trashMode ? "Trash is empty." : "No matching videos found."}</div>`;
         return;
       }
       filteredItems.forEach((item, idx) => {
         const card = document.createElement("div");
         card.className = "item";
-        card.innerHTML = `
-          ${item.cover ? `<img class="thumb" src="${item.cover}" alt="" loading="lazy" />` : ""}
-          <div class="item-info">
-            <div class="item-author">
-              <button class="avatar-btn" data-card-profile>
-                ${getAvatarHtml(item, false)}
-                <span>${escapeHtml(item.author)}</span>
-              </button>
-              <span class="q-badge">${escapeHtml(item.quality || "HD")} • ${formatBytes(item.blob ? item.blob.size : 0)}</span>
+        if (trashMode) {
+          card.innerHTML = `
+            ${item.cover ? `<img class="thumb" src="${item.cover}" alt="" loading="lazy" />` : ""}
+            <div class="item-info">
+              <div class="item-author">
+                <button class="avatar-btn" data-card-profile>
+                  ${getAvatarHtml(item, false)}
+                  <span>${escapeHtml(item.author)}</span>
+                </button>
+                <span class="q-badge">${daysLeftLabel(item.deletedAt)}</span>
+              </div>
+              <div class="item-title">${escapeHtml(item.title)}</div>
             </div>
-            <div class="item-title">${escapeHtml(item.title)}</div>
-          </div>
-          <div class="item-actions">
-            <button class="btn btn-cyan btn-sm" data-play>Play</button>
-            <div class="item-actions-row">
-              <button class="btn btn-secondary btn-sm btn-fav ${item.favorite ? "active" : ""}" data-fav title="Favorite">♥</button>
-              <button class="btn btn-danger btn-sm" data-del title="Delete">✕</button>
+            <div class="item-actions">
+              <button class="btn btn-cyan btn-sm" data-restore>Restore</button>
+              <button class="btn btn-danger btn-sm" data-perm-del>Delete</button>
+            </div>`;
+          card.querySelector("[data-card-profile]").addEventListener("click", () => openProfilePopup(item));
+          card.querySelector("[data-restore]").addEventListener("click", async () => {
+            await restoreVideo(item.id);
+            await refreshLibrary();
+          });
+          card.querySelector("[data-perm-del]").addEventListener("click", async () => {
+            if (!confirm(`Permanently delete "${item.author}" video forever?`)) return;
+            await deleteVideo(item.id);
+            await refreshLibrary();
+          });
+        } else {
+          card.innerHTML = `
+            ${item.cover ? `<img class="thumb" src="${item.cover}" alt="" loading="lazy" />` : ""}
+            <div class="item-info">
+              <div class="item-author">
+                <button class="avatar-btn" data-card-profile>
+                  ${getAvatarHtml(item, false)}
+                  <span>${escapeHtml(item.author)}</span>
+                </button>
+                <span class="q-badge">${escapeHtml(item.quality || "HD")} • ${formatBytes(item.blob ? item.blob.size : 0)}</span>
+              </div>
+              <div class="item-title">${escapeHtml(item.title)}</div>
             </div>
-          </div>`;
-        card.querySelector("[data-card-profile]").addEventListener("click", () => openProfilePopup(item));
-        card.querySelector("[data-play]").addEventListener("click", () => openFeed(idx));
-        card.querySelector("[data-fav]").addEventListener("click", async () => {
-          await updateVideoMeta(item.id, { favorite: !item.favorite });
-          await refreshLibrary();
-        });
-        card.querySelector("[data-del]").addEventListener("click", async () => {
-          if (!confirm(`Delete "${item.author}" video from Saved Library?`)) return;
-          await deleteVideo(item.id);
-          await refreshLibrary();
-        });
+            <div class="item-actions">
+              <button class="btn btn-cyan btn-sm" data-play>Play</button>
+              <div class="item-actions-row">
+                <button class="btn btn-secondary btn-sm btn-fav ${item.favorite ? "active" : ""}" data-fav title="Favorite">♥</button>
+                <button class="btn btn-danger btn-sm" data-del title="Move to Trash">✕</button>
+              </div>
+            </div>`;
+          card.querySelector("[data-card-profile]").addEventListener("click", () => openProfilePopup(item));
+          card.querySelector("[data-play]").addEventListener("click", () => openFeed(idx));
+          card.querySelector("[data-fav]").addEventListener("click", async () => {
+            await updateVideoMeta(item.id, { favorite: !item.favorite });
+            await refreshLibrary();
+          });
+          card.querySelector("[data-del]").addEventListener("click", async () => {
+            if (!confirm(`Move "${item.author}" video to Trash? (Auto-deletes after 7 days)`)) return;
+            await softDeleteVideo(item.id);
+            await refreshLibrary();
+          });
+        }
         libraryList.appendChild(card);
       });
     }
@@ -1612,14 +1675,33 @@
 
     searchInput.addEventListener("input", applyLibraryFilters);
     favFilterBtn.addEventListener("click", () => {
+      trashMode = false;
+      trashFilterBtn.classList.remove("active");
       favOnly = !favOnly;
       favFilterBtn.classList.toggle("active", favOnly);
       applyLibraryFilters();
     });
 
+    trashFilterBtn.addEventListener("click", () => {
+      trashMode = !trashMode;
+      if (trashMode) {
+        favOnly = false;
+        favFilterBtn.classList.remove("active");
+      }
+      trashFilterBtn.classList.toggle("active", trashMode);
+      applyLibraryFilters();
+    });
+
     clearLibBtn.addEventListener("click", async () => {
-      if (!confirm("Delete all videos saved inside the app?")) return;
-      await clearAllVideos();
+      if (trashMode) {
+        if (trashItems.length === 0) return;
+        if (!confirm("Permanently delete all videos in Trash forever?")) return;
+        await emptyTrash();
+      } else {
+        if (allLibraryItems.length === 0) return;
+        if (!confirm("Move all Saved Library videos to Trash? (Auto-deletes after 7 days)")) return;
+        await softDeleteAll();
+      }
       await refreshLibrary();
     });
 
