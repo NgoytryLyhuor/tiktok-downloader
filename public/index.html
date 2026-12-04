@@ -763,7 +763,14 @@
         <strong style="font-size:14px;display:block;margin-bottom:10px;">Version History</strong>
 
         <div class="cl-entry latest">
-          <div class="cl-ver"><span>v1.11</span><span class="q-badge">Latest</span></div>
+          <div class="cl-ver"><span>v1.12</span><span class="q-badge">Latest</span></div>
+          <ul class="cl-list">
+            <li>Added confirmation alerts before deleting any video in Saved Library or Watch Feed.</li>
+          </ul>
+        </div>
+
+        <div class="cl-entry">
+          <div class="cl-ver"><span>v1.11</span><span class="folder-badge">0aa3178</span></div>
           <ul class="cl-list">
             <li>3x faster vertical feed scrolling with <code>±3</code> video preloading.</li>
             <li>Double-tap / double-click anywhere on a video to Like (<code>♥</code>) with heart animation.</li>
@@ -1613,6 +1620,7 @@
     feedDelBtn.addEventListener("click", async () => {
       const item = filteredItems[activeFeedIdx];
       if (!item) return;
+      if (!confirm(`Delete "${item.author}" video from Saved Library?`)) return;
       const prevIdx = activeFeedIdx;
       await deleteVideo(item.id);
       await refreshLibrary();
@@ -1685,6 +1693,7 @@
           await refreshLibrary();
         });
         card.querySelector("[data-del]").addEventListener("click", async () => {
+          if (!confirm(`Delete "${item.author}" video from Saved Library?`)) return;
           await deleteVideo(item.id);
           await refreshLibrary();
         });
