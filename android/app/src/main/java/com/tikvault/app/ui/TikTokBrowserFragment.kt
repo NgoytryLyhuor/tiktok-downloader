@@ -1,14 +1,13 @@
 package com.tikvault.app.ui
 
 import android.annotation.SuppressLint
-import android.content.Intent
-import android.net.Uri
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
 import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
+import android.view.inputmethod.EditorInfo
 import android.webkit.CookieManager
 import android.webkit.WebChromeClient
 import android.webkit.WebResourceRequest
@@ -60,28 +59,38 @@ class TikTokBrowserFragment : Fragment() {
         binding.tiktokWebView.webViewClient = object : WebViewClient() {
             override fun shouldOverrideUrlLoading(view: WebView?, request: WebResourceRequest?): Boolean {
                 val scheme = request?.url?.scheme?.lowercase().orEmpty()
-                // Block snssdk1180://, intent://, tiktok:// deep-links that break WebView
-                if (scheme != "http" && scheme != "https") {
-                    return true
-                }
+                if (scheme != "http" && scheme != "https") return true
                 return false
             }
         }
         binding.tiktokWebView.webChromeClient = WebChromeClient()
 
-        if (binding.tiktokWebView.url.isNullOrBlank()) {
-            binding.tiktokWebView.loadUrl("https://www.tiktok.com/login")
+        fun navigateToInput() {
+            val raw = binding.usernameGoInput.text?.toString()?.trim().orEmpty()
+            if (raw.isBlank()) return
+            val targetUrl = if (raw.startsWith("http://") || raw.startsWith("https://")) {
+                raw
+            } else {
+                val handle = raw.removePrefix("@")
+                "https://www.tiktok.com/@$handle"
+            }
+            binding.tiktokWebView.loadUrl(targetUrl)
         }
 
-        binding.openExternalBtn.setOnClickListener {
-            val intent = Intent(Intent.ACTION_VIEW, Uri.parse("https://www.tiktok.com/login"))
-            startActivity(intent)
+        if (binding.tiktokWebView.url.isNullOrBlank()) {
+            navigateToInput()
+        }
+
+        binding.usernameGoBtn.setOnClickListener { navigateToInput() }
+        binding.usernameGoInput.setOnEditorActionListener { _, actionId, _ ->
+            if (actionId == EditorInfo.IME_ACTION_GO) {
+                navigateToInput()
+                true
+            } else false
         }
 
         binding.browserBackBtn.setOnClickListener {
-            if (binding.tiktokWebView.canGoBack()) {
-                binding.tiktokWebView.goBack()
-            }
+            if (binding.tiktokWebView.canGoBack()) binding.tiktokWebView.goBack()
         }
 
         binding.autoScrollBtn.setOnClickListener {

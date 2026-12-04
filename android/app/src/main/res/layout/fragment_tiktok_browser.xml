@@ -11,36 +11,73 @@
         android:background="@color/card_dark"
         android:gravity="center_vertical"
         android:orientation="horizontal"
-        android:padding="8dp">
+        android:paddingHorizontal="8dp"
+        android:paddingTop="8dp"
+        android:paddingBottom="4dp">
 
         <com.google.android.material.button.MaterialButton
             android:id="@+id/browserBackBtn"
             style="@style/Widget.Material3.Button.OutlinedButton"
             android:layout_width="34dp"
             android:layout_height="34dp"
-            android:layout_marginEnd="5dp"
+            android:layout_marginEnd="6dp"
             android:minWidth="0dp"
             android:padding="0dp"
             android:text="←"
             android:textSize="13sp" />
 
-        <com.google.android.material.button.MaterialButton
-            android:id="@+id/openExternalBtn"
-            style="@style/Widget.Material3.Button.OutlinedButton"
+        <EditText
+            android:id="@+id/usernameGoInput"
             android:layout_width="0dp"
             android:layout_height="34dp"
-            android:layout_marginEnd="5dp"
+            android:layout_marginEnd="6dp"
             android:layout_weight="1"
+            android:background="@color/bg_dark"
+            android:hint="@username or tiktok URL..."
+            android:imeOptions="actionGo"
+            android:inputType="text"
+            android:paddingHorizontal="10dp"
+            android:text="natthjjkgd234"
+            android:textColor="@color/text_primary"
+            android:textColorHint="@color/text_muted"
+            android:textSize="12.5sp" />
+
+        <com.google.android.material.button.MaterialButton
+            android:id="@+id/usernameGoBtn"
+            style="@style/Widget.Material3.Button.OutlinedButton"
+            android:layout_width="wrap_content"
+            android:layout_height="34dp"
             android:minWidth="0dp"
-            android:paddingHorizontal="8dp"
-            android:text="Open in Chrome"
-            android:textSize="11.5sp" />
+            android:paddingHorizontal="10dp"
+            android:text="Go"
+            android:textSize="12sp" />
+    </LinearLayout>
+
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:background="@color/card_dark"
+        android:gravity="center_vertical"
+        android:orientation="horizontal"
+        android:paddingHorizontal="8dp"
+        android:paddingBottom="6dp">
+
+        <TextView
+            android:id="@+id/browserCountText"
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_weight="1"
+            android:ellipsize="end"
+            android:maxLines="1"
+            android:text="Open Liked/Videos tab, then Grab &amp; Save"
+            android:textColor="@color/text_muted"
+            android:textSize="11sp" />
 
         <com.google.android.material.button.MaterialButton
             android:id="@+id/autoScrollBtn"
             style="@style/Widget.Material3.Button.OutlinedButton"
             android:layout_width="wrap_content"
-            android:layout_height="34dp"
+            android:layout_height="32dp"
             android:layout_marginEnd="5dp"
             android:minWidth="0dp"
             android:paddingHorizontal="8dp"
@@ -50,23 +87,12 @@
         <com.google.android.material.button.MaterialButton
             android:id="@+id/grabLinksBtn"
             android:layout_width="wrap_content"
-            android:layout_height="34dp"
+            android:layout_height="32dp"
             android:minWidth="0dp"
             android:paddingHorizontal="10dp"
             android:text="Grab &amp; Save"
             android:textSize="11.5sp" />
     </LinearLayout>
-
-    <TextView
-        android:id="@+id/browserCountText"
-        android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:background="@color/card_dark"
-        android:paddingHorizontal="10dp"
-        android:paddingBottom="6dp"
-        android:text="Tap 'Open in Chrome' to log in outside app, or browse below"
-        android:textColor="@color/text_muted"
-        android:textSize="11sp" />
 
     <WebView
         android:id="@+id/tiktokWebView"
