@@ -1,6 +1,8 @@
 package com.tikvault.app.ui
 
 import android.annotation.SuppressLint
+import android.content.Intent
+import android.net.Uri
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
@@ -69,6 +71,11 @@ class TikTokBrowserFragment : Fragment() {
 
         if (binding.tiktokWebView.url.isNullOrBlank()) {
             binding.tiktokWebView.loadUrl("https://www.tiktok.com/login")
+        }
+
+        binding.openExternalBtn.setOnClickListener {
+            val intent = Intent(Intent.ACTION_VIEW, Uri.parse("https://www.tiktok.com/login"))
+            startActivity(intent)
         }
 
         binding.browserBackBtn.setOnClickListener {
