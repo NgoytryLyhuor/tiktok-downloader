@@ -225,7 +225,7 @@
 
     .lib-filters {
       display: grid;
-      grid-template-columns: 1fr auto auto;
+      grid-template-columns: 1fr auto;
       gap: 6px;
       margin-top: 10px;
       align-items: center;
@@ -498,11 +498,6 @@
           </div>
         </div>
 
-        <div style="margin-top:8px;">
-          <label class="opt-label" for="folderInput">Folder Name (optional)</label>
-          <input id="folderInput" type="text" value="General" placeholder="e.g. General, Favorites, Music..." />
-        </div>
-
         <div class="btn-row">
           <button id="startBtn" class="btn btn-primary">Fetch &amp; Save</button>
           <button id="clearBtn" class="btn btn-secondary">Clear</button>
@@ -548,9 +543,6 @@
 
           <div class="lib-filters">
             <input id="searchInput" type="search" placeholder="Search @author or caption..." />
-            <select id="folderFilter" style="width:auto;min-width:90px;">
-              <option value="ALL">All Folders</option>
-            </select>
             <button id="favFilterBtn" class="btn btn-secondary btn-sm btn-fav" title="Favorites only">♥</button>
           </div>
         </div>
@@ -760,7 +752,6 @@
 
     const startBtn = document.getElementById("startBtn");
     const clearBtn = document.getElementById("clearBtn");
-    const folderInput = document.getElementById("folderInput");
     const resultsEl = document.getElementById("results");
     const progressWrap = document.getElementById("progressWrap");
     const progressText = document.getElementById("progressText");
@@ -837,14 +828,12 @@
         const res = await fetch(buildDownloadHref(item));
         if (!res.ok) throw new Error("Download failed");
         const blob = await res.blob();
-        const folderName = (folderInput.value || "General").trim() || "General";
         await saveVideo({
           id: item.id,
           author: item.author,
           title: item.title,
           cover: item.cover,
           quality: item.quality,
-          folder: folderName,
           filename: item.filename,
           blob,
         });
@@ -938,7 +927,6 @@
     const watchFeedBtn = document.getElementById("watchFeedBtn");
     const clearLibBtn = document.getElementById("clearLibBtn");
     const searchInput = document.getElementById("searchInput");
-    const folderFilter = document.getElementById("folderFilter");
     const favFilterBtn = document.getElementById("favFilterBtn");
     const feedModal = document.getElementById("feedModal");
     const feedScroll = document.getElementById("feedScroll");
@@ -1119,12 +1107,10 @@
 
     function applyLibraryFilters() {
       const q = searchInput.value.trim().toLowerCase();
-      const folderVal = folderFilter.value;
       filteredItems = allLibraryItems.filter((item) => {
         if (favOnly && !item.favorite) return false;
-        if (folderVal !== "ALL" && (item.folder || "General") !== folderVal) return false;
         if (q) {
-          const hay = `${item.author || ""} ${item.title || ""} ${item.folder || ""}`.toLowerCase();
+          const hay = `${item.author || ""} ${item.title || ""}`.toLowerCase();
           if (!hay.includes(q)) return false;
         }
         return true;
@@ -1148,7 +1134,6 @@
             <div class="item-author">
               <span>${escapeHtml(item.author)}</span>
               <span class="q-badge">${escapeHtml(item.quality || "HD")} • ${formatBytes(item.blob ? item.blob.size : 0)}</span>
-              <span class="folder-badge">${escapeHtml(item.folder || "General")}</span>
             </div>
             <div class="item-title">${escapeHtml(item.title)}</div>
           </div>
@@ -1179,17 +1164,10 @@
       storageInfo.textContent = `${items.length} video(s) • ${formatBytes(totalBlobBytes) || "0 KB"} used` +
         (quota ? ` (${formatBytes(quota)} quota)` : "");
 
-      const currentFolder = folderFilter.value;
-      const folders = [...new Set(items.map(it => it.folder || "General"))].sort();
-      folderFilter.innerHTML = `<option value="ALL">All Folders</option>` +
-        folders.map(f => `<option value="${escapeHtml(f)}">${escapeHtml(f)}</option>`).join("");
-      if (folders.includes(currentFolder)) folderFilter.value = currentFolder;
-
       applyLibraryFilters();
     }
 
     searchInput.addEventListener("input", applyLibraryFilters);
-    folderFilter.addEventListener("change", applyLibraryFilters);
     favFilterBtn.addEventListener("click", () => {
       favOnly = !favOnly;
       favFilterBtn.classList.toggle("active", favOnly);
