@@ -746,7 +746,14 @@
         <strong style="font-size:14px;display:block;margin-bottom:10px;">Version History</strong>
 
         <div class="cl-entry latest">
-          <div class="cl-ver"><span>v1.9</span><span class="q-badge">Latest</span></div>
+          <div class="cl-ver"><span>v1.10</span><span class="q-badge">Latest</span></div>
+          <ul class="cl-list">
+            <li>Auto-syncs missing creator profile pictures in the background for all previously saved videos.</li>
+          </ul>
+        </div>
+
+        <div class="cl-entry">
+          <div class="cl-ver"><span>v1.9</span><span class="folder-badge">0a0cb42</span></div>
           <ul class="cl-list">
             <li>Added this Changelog &amp; Roadmap page to track versions and upcoming features.</li>
           </ul>
@@ -1621,6 +1628,51 @@
       });
     }
 
+    let avatarSyncRunning = false;
+
+    async function backfillAllMissingAvatars() {
+      if (avatarSyncRunning || !navigator.onLine) return;
+      const missing = allLibraryItems.filter((it) => !it.avatarBlob && it.author && it.id);
+      if (missing.length === 0) return;
+
+      avatarSyncRunning = true;
+      // Group by author so we only fetch each creator's avatar once
+      const byAuthor = new Map();
+      for (const item of missing) {
+        if (!byAuthor.has(item.author)) byAuthor.set(item.author, []);
+        byAuthor.get(item.author).push(item);
+      }
+
+      const totalCreators = byAuthor.size;
+      let doneCreators = 0;
+
+      for (const [author, items] of byAuthor.entries()) {
+        doneCreators++;
+        storageInfo.textContent = `Syncing creator profiles (${doneCreators}/${totalCreators})...`;
+        const sample = items[0];
+        const blob = await backfillAvatar(sample);
+        if (blob) {
+          for (const extra of items.slice(1)) {
+            extra.avatar = sample.avatar;
+            extra.nickname = sample.nickname;
+            extra.avatarBlob = blob;
+            await updateVideoMeta(extra.id, {
+              avatar: sample.avatar,
+              nickname: sample.nickname,
+              avatarBlob: blob,
+            });
+          }
+          renderLibraryList();
+        }
+      }
+
+      avatarSyncRunning = false;
+      const { quota } = await getStorageUsage();
+      const totalBlobBytes = allLibraryItems.reduce((sum, it) => sum + (it.blob ? it.blob.size : 0), 0);
+      storageInfo.textContent = `${allLibraryItems.length} video(s) • ${formatBytes(totalBlobBytes) || "0 KB"} used` +
+        (quota ? ` (${formatBytes(quota)} quota)` : "");
+    }
+
     async function refreshLibrary() {
       const items = await updateLibBadge();
       const { quota } = await getStorageUsage();
@@ -1629,6 +1681,7 @@
         (quota ? ` (${formatBytes(quota)} quota)` : "");
 
       applyLibraryFilters();
+      backfillAllMissingAvatars();
     }
 
     searchInput.addEventListener("input", applyLibraryFilters);
