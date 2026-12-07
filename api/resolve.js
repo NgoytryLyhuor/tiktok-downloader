@@ -49,11 +49,29 @@ export default async function handler(req, res) {
     }
 
     const d = data.data;
+    const rawImages = Array.isArray(d.images)
+      ? d.images
+      : Array.isArray(d.image_urls)
+        ? d.image_urls
+        : Array.isArray(d.photos)
+          ? d.photos
+          : [];
+    const images = rawImages
+      .map((img) => {
+        if (typeof img === "string") return img;
+        if (img && typeof img === "object") {
+          const list = Array.isArray(img.url_list) ? img.url_list : [];
+          return img.url || list[0] || "";
+        }
+        return "";
+      })
+      .filter((url) => /^https?:\/\//i.test(url));
+
     const hdUrl = d.hdplay || "";
     const plainUrl = d.play || "";
     const wmUrl = d.wmplay || "";
     const sdUrl = plainUrl || wmUrl;
-    const videoUrl = hdUrl || sdUrl;
+    const videoUrl = images.length > 0 ? "" : (hdUrl || sdUrl);
     // tikwm exposes a watermarked stream only as a last resort — report it honestly.
     const watermarked = !hdUrl && !plainUrl && !!wmUrl;
 
@@ -63,26 +81,9 @@ export default async function handler(req, res) {
     const safeAuthor = author.replace(/[^a-zA-Z0-9._-]/g, "_");
     const videoId = String(d.id || Date.now());
 
-    // TikTok photo/carousel posts have no playable video stream, only images.
-    if (!videoUrl) {
-      const rawImages = Array.isArray(d.images)
-        ? d.images
-        : Array.isArray(d.image_urls)
-          ? d.image_urls
-          : Array.isArray(d.photos)
-            ? d.photos
-            : [];
-      const images = rawImages
-        .map((img) => {
-          if (typeof img === "string") return img;
-          if (img && typeof img === "object") {
-            const list = Array.isArray(img.url_list) ? img.url_list : [];
-            return img.url || list[0] || "";
-          }
-          return "";
-        })
-        .filter((url) => /^https?:\/\//i.test(url));
-
+    // TikTok photo/carousel posts often include background MP3 audio in `play`,
+    // so check `images.length > 0` first.
+    if (images.length > 0 || !videoUrl) {
       if (images.length === 0) {
         return res.status(404).json({ ok: false, error: "No downloadable video or photo images found." });
       }

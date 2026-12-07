@@ -36,6 +36,7 @@ test("resolve accepts tiktokv.com photo carousel and returns all images", async 
       data: {
         id: "7713230546045848852",
         title: "Carousel post",
+        play: "https://cdn.example/slideshow_music.mp3",
         author: { unique_id: "creator1", nickname: "Creator", avatar: "https://cdn.example/av.jpg" },
         images: ["https://cdn.example/1.jpg", "https://cdn.example/2.jpg"],
       },

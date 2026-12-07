@@ -48,12 +48,13 @@ class TikTokApiTest {
     }
 
     @Test
-    fun parseResolveJson_extractsAllCarouselImages() {
+    fun parseResolveJson_extractsAllCarouselImagesEvenWhenPlayAudioIsPresent() {
         val raw = """
             {
               "code": 0,
               "data": {
                 "id": "777",
+                "play": "https://cdn.example/slideshow_music.mp3",
                 "images": ["https://cdn.example/1.jpg", "https://cdn.example/2.jpg", "https://cdn.example/3.jpg"],
                 "author": { "unique_id": "carol" }
               }

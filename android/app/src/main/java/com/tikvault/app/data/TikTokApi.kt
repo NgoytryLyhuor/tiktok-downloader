@@ -76,13 +76,15 @@ object TikTokApi {
             error(msg)
         }
         val d = root.getAsJsonObject("data")
+        val images = allImageUrls(d)
+        val firstImage = images.firstOrNull().orEmpty()
+        // TikTok photo/carousel posts often include background audio (.mp3) in `play`,
+        // so check `images` first before treating `play` as a video stream.
+        val isPhoto = images.isNotEmpty()
         val hdPlay = d.get("hdplay")?.takeIf { !it.isJsonNull }?.asString.orEmpty()
         val play = d.get("play")?.takeIf { !it.isJsonNull }?.asString.orEmpty()
         val wmPlay = d.get("wmplay")?.takeIf { !it.isJsonNull }?.asString.orEmpty()
-        val videoUrl = hdPlay.ifBlank { play }.ifBlank { wmPlay }
-        val images = allImageUrls(d)
-        val firstImage = images.firstOrNull().orEmpty()
-        val isPhoto = videoUrl.isBlank() && firstImage.isNotBlank()
+        val videoUrl = if (isPhoto) "" else hdPlay.ifBlank { play }.ifBlank { wmPlay }
         if (videoUrl.isBlank() && !isPhoto) error("No downloadable stream found")
 
         val authorObj = runCatching { d.getAsJsonObject("author") }.getOrNull()

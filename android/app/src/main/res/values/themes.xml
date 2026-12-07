@@ -1,5 +1,21 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
+    <style name="TikVault.Button" parent="Widget.Material3.Button">
+        <item name="android:insetTop">0dp</item>
+        <item name="android:insetBottom">0dp</item>
+        <item name="android:minHeight">0dp</item>
+        <item name="android:paddingTop">4dp</item>
+        <item name="android:paddingBottom">4dp</item>
+    </style>
+
+    <style name="TikVault.OutlinedButton" parent="Widget.Material3.Button.OutlinedButton">
+        <item name="android:insetTop">0dp</item>
+        <item name="android:insetBottom">0dp</item>
+        <item name="android:minHeight">0dp</item>
+        <item name="android:paddingTop">4dp</item>
+        <item name="android:paddingBottom">4dp</item>
+    </style>
+
     <style name="Theme.TikVault" parent="Theme.Material3.DayNight.NoActionBar">
         <item name="colorPrimary">@color/accent_pink</item>
         <item name="colorSecondary">@color/accent_cyan</item>
@@ -7,6 +23,8 @@
         <item name="colorSurface">@color/card_dark</item>
         <item name="android:statusBarColor">@color/bg_dark</item>
         <item name="android:navigationBarColor">@color/card_dark</item>
+        <item name="materialButtonStyle">@style/TikVault.Button</item>
+        <item name="materialButtonOutlinedStyle">@style/TikVault.OutlinedButton</item>
     </style>
 
     <style name="Theme.TikVault.FullScreen" parent="Theme.Material3.Dark.NoActionBar">
@@ -14,5 +32,7 @@
         <item name="colorSecondary">@color/accent_cyan</item>
         <item name="android:statusBarColor">#000000</item>
         <item name="android:navigationBarColor">#000000</item>
+        <item name="materialButtonStyle">@style/TikVault.Button</item>
+        <item name="materialButtonOutlinedStyle">@style/TikVault.OutlinedButton</item>
     </style>
 </resources>
