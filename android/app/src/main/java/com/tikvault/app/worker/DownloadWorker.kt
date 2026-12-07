@@ -161,9 +161,17 @@ class DownloadWorker(
                 savedIds.add(resolved.id)
                 saved++
                 done++
-                reportProgress(done, urls.size, saved, skipped, failed, "Saved ${resolved.author}")
+                val chunkSize = 50
+                val chunkTotal = ((urls.size + chunkSize - 1) / chunkSize).coerceAtLeast(1)
+                val chunkNum = ((done - 1) / chunkSize) + 1
+                val label = if (urls.size > chunkSize) {
+                    "Chunk $chunkNum/$chunkTotal • Saved ${resolved.author}"
+                } else {
+                    "Saved ${resolved.author}"
+                }
+                reportProgress(done, urls.size, saved, skipped, failed, label)
                 if (urls.size > 5 && done < urls.size && !isStopped) {
-                    delay(350L)
+                    delay(if (done % chunkSize == 0) 1500L else 350L)
                 }
             }
 

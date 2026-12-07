@@ -50,6 +50,12 @@ jobs:
       - name: Run API unit tests
         run: npm test
 
+      - name: Run Playwright Web E2E tests
+        run: |
+          python3 -m pip install --quiet playwright
+          python3 -m playwright install chromium
+          python3 tests/e2e.py
+
       - name: Run unit tests & build Debug APK
         working-directory: android
         run: gradle testDebugUnitTest assembleDebug --no-daemon --max-workers=2

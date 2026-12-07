@@ -1734,7 +1734,8 @@
             }
             const data = await res.json();
             if (links.length > 5 && i < links.length - 1 && !batch.controller.signal.aborted) {
-              await new Promise((r) => setTimeout(r, 250));
+              const isChunkBoundary = (i + 1) % 50 === 0;
+              await new Promise((r) => setTimeout(r, isChunkBoundary ? 1500 : 250));
             }
             if (batch.controller.signal.aborted) break;
             if (data.ok) {
