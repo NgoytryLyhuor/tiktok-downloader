@@ -19,7 +19,6 @@ import androidx.work.WorkManager
 import androidx.work.workDataOf
 import com.tikvault.app.data.LinkExtractor
 import com.tikvault.app.databinding.ActivityMainBinding
-import com.tikvault.app.ui.ChangelogFragment
 import com.tikvault.app.ui.DownloadFragment
 import com.tikvault.app.ui.SavedFragment
 import com.tikvault.app.ui.TikTokBrowserFragment
@@ -38,7 +37,6 @@ class MainActivity : AppCompatActivity() {
     private val downloadFragment = DownloadFragment()
     private val browserFragment = TikTokBrowserFragment()
     private val savedFragment = SavedFragment()
-    private val changelogFragment = ChangelogFragment()
 
     /** The most recently enqueued batch, for queue/progress UI. */
     var lastWorkId: UUID? = null
@@ -52,9 +50,14 @@ class MainActivity : AppCompatActivity() {
     ) {}
 
     override fun onCreate(savedInstanceState: Bundle?) {
+        SettingsActivity.applySavedTheme(this)
         super.onCreate(savedInstanceState)
         binding = ActivityMainBinding.inflate(layoutInflater)
         setContentView(binding.root)
+
+        binding.settingsIconBtn.setOnClickListener {
+            startActivity(Intent(this, SettingsActivity::class.java))
+        }
 
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
             ContextCompat.checkSelfPermission(this, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED
@@ -74,7 +77,6 @@ class MainActivity : AppCompatActivity() {
                     savedFragment.reloadVault()
                     switchFragment(savedFragment)
                 }
-                R.id.nav_changelog -> switchFragment(changelogFragment)
             }
             true
         }

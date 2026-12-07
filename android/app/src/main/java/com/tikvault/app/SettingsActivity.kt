@@ -1,0 +1,171 @@
+package com.tikvault.app
+
+import android.content.Context
+import android.os.Bundle
+import android.view.View
+import android.widget.Toast
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.appcompat.app.AppCompatActivity
+import androidx.appcompat.app.AppCompatDelegate
+import androidx.lifecycle.lifecycleScope
+import com.tikvault.app.data.VaultRepository
+import com.tikvault.app.databinding.ActivitySettingsBinding
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
+
+class SettingsActivity : AppCompatActivity() {
+
+    companion object {
+        const val PREFS_THEME = "tikvault_theme_prefs"
+        const val KEY_DARK_MODE = "dark_mode"
+
+        fun applySavedTheme(context: Context) {
+            val prefs = context.getSharedPreferences(PREFS_THEME, Context.MODE_PRIVATE)
+            val dark = prefs.getBoolean(KEY_DARK_MODE, true)
+            val target = if (dark) AppCompatDelegate.MODE_NIGHT_YES else AppCompatDelegate.MODE_NIGHT_NO
+            if (AppCompatDelegate.getDefaultNightMode() != target) {
+                AppCompatDelegate.setDefaultNightMode(target)
+            }
+        }
+    }
+
+    private lateinit var binding: ActivitySettingsBinding
+    private lateinit var repo: VaultRepository
+
+    private val backupLauncher = registerForActivityResult(
+        ActivityResultContracts.CreateDocument("application/zip")
+    ) { uri ->
+        if (uri == null) return@registerForActivityResult
+        lifecycleScope.launch {
+            setBackupBusy(true, "Preparing backup...", 0, 1)
+            val result = runCatching {
+                withContext(Dispatchers.IO) {
+                    contentResolver.openOutputStream(uri)?.use { out ->
+                        repo.exportBackupZip(out) { done, total ->
+                            runOnUiThread {
+                                setBackupBusy(true, "Backing up $done / $total...", done, total)
+                            }
+                        }
+                    } ?: error("Could not open destination file")
+                }
+            }
+            if (result.isSuccess) {
+                setBackupBusy(false, "Backup complete!", 100, 100)
+                Toast.makeText(this@SettingsActivity, "Backup saved!", Toast.LENGTH_SHORT).show()
+            } else {
+                setBackupBusy(false, "Backup failed: ${result.exceptionOrNull()?.message}", 0, 1)
+            }
+        }
+    }
+
+    private val restoreLauncher = registerForActivityResult(
+        ActivityResultContracts.OpenDocument()
+    ) { uri ->
+        if (uri == null) return@registerForActivityResult
+        lifecycleScope.launch {
+            setBackupBusy(true, "Reading backup ZIP...", 0, 1)
+            val result = runCatching {
+                withContext(Dispatchers.IO) {
+                    contentResolver.openInputStream(uri)?.use { input ->
+                        repo.importBackupZip(input) { done, total ->
+                            runOnUiThread {
+                                setBackupBusy(true, "Restoring $done / $total...", done, total)
+                            }
+                        }
+                    } ?: 0
+                }
+            }
+            if (result.isSuccess) {
+                val restored = result.getOrDefault(0)
+                setBackupBusy(false, "Restored $restored new video(s)!", 100, 100)
+                refreshSummary()
+                Toast.makeText(this@SettingsActivity, "Restored $restored video(s)", Toast.LENGTH_SHORT).show()
+            } else {
+                setBackupBusy(false, "Restore failed: ${result.exceptionOrNull()?.message}", 0, 1)
+            }
+        }
+    }
+
+    override fun onCreate(savedInstanceState: Bundle?) {
+        applySavedTheme(this)
+        super.onCreate(savedInstanceState)
+        binding = ActivitySettingsBinding.inflate(layoutInflater)
+        setContentView(binding.root)
+
+        repo = VaultRepository(filesDir)
+        binding.settingsBackBtn.setOnClickListener { finish() }
+
+        val prefs = getSharedPreferences(PREFS_THEME, MODE_PRIVATE)
+        val isDark = prefs.getBoolean(KEY_DARK_MODE, true)
+        binding.darkModeSwitch.isChecked = isDark
+        binding.themeModeSubtitle.text = if (isDark) "Dark theme enabled" else "Light theme enabled"
+
+        binding.darkModeSwitch.setOnCheckedChangeListener { _, checked ->
+            prefs.edit().putBoolean(KEY_DARK_MODE, checked).apply()
+            binding.themeModeSubtitle.text = if (checked) "Dark theme enabled" else "Light theme enabled"
+            AppCompatDelegate.setDefaultNightMode(
+                if (checked) AppCompatDelegate.MODE_NIGHT_YES else AppCompatDelegate.MODE_NIGHT_NO
+            )
+        }
+
+        binding.settingsBackupBtn.setOnClickListener {
+            val active = repo.listActive()
+            if (active.isEmpty()) {
+                Toast.makeText(this, "No saved videos to backup.", Toast.LENGTH_SHORT).show()
+                return@setOnClickListener
+            }
+            val dateStr = SimpleDateFormat("yyyy-MM-dd", Locale.US).format(Date())
+            backupLauncher.launch("tikvault_backup_$dateStr.zip")
+        }
+
+        binding.settingsRestoreBtn.setOnClickListener {
+            restoreLauncher.launch(arrayOf("application/zip"))
+        }
+
+        binding.settingsRoadmapText.text = """
+            • Per-creator folders — Group saved videos by creator.
+            • Auto-scroll carousel slides — Swipe horizontally through multi-photo posts.
+        """.trimIndent()
+
+        binding.settingsChangelogText.text = """
+            v1.3.0 (Latest)
+            • Redesigned clean mobile UX/UI with Dark & Light mode toggle.
+            • Moved Changelog & Backup/Restore into Settings (⚙) so the bottom bar stays clean with 3 core tabs.
+            • Added live Progress Bar & counter when Backing up or Restoring .zip vaults.
+
+            v1.2.2
+            • Simplified Watch Feed top bar with Random: ON/OFF toggle; removed Share buttons.
+
+            v1.2.1
+            • Unobstructed Watch Feed on Oppo Find X6 + PHOTO slide viewer.
+
+            v1.2.0
+            • Grid/List toggle, Bulk Select, Sort, Queue Dashboard, Retry Failed, Playback Resume, and full-screen Avatar viewer.
+
+            v1.1.0 / v1.0.0
+            • 7-day Trash, Seek Bar, double-tap heart, @username WebView grabber, WorkManager screen-off downloads, and Share Target.
+        """.trimIndent()
+
+        refreshSummary()
+    }
+
+    private fun refreshSummary() {
+        val active = repo.listActive()
+        val mb = active.sumOf { it.sizeBytes } / (1024.0 * 1024.0)
+        binding.backupVaultSummary.text = String.format("%d video(s) • %.1f MB ready to backup", active.size, mb)
+    }
+
+    private fun setBackupBusy(busy: Boolean, text: String, done: Int, total: Int) {
+        binding.settingsBackupBtn.isEnabled = !busy
+        binding.settingsRestoreBtn.isEnabled = !busy
+        binding.backupProgressBar.visibility = View.VISIBLE
+        binding.backupProgressText.visibility = View.VISIBLE
+        binding.backupProgressBar.max = total.coerceAtLeast(1)
+        binding.backupProgressBar.progress = done.coerceIn(0, total.coerceAtLeast(1))
+        binding.backupProgressText.text = text
+    }
+}

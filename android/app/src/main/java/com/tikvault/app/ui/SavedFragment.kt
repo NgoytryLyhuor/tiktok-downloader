@@ -76,41 +76,6 @@ class SavedFragment : Fragment() {
         }
     }
 
-    private val backupLauncher = registerForActivityResult(
-        ActivityResultContracts.CreateDocument("application/zip")
-    ) { uri ->
-        if (uri == null) return@registerForActivityResult
-        viewLifecycleOwner.lifecycleScope.launch {
-            binding.backupBtn.isEnabled = false
-            withContext(Dispatchers.IO) {
-                requireContext().contentResolver.openOutputStream(uri)?.use { out ->
-                    repo.exportBackupZip(out)
-                }
-            }
-            binding.backupBtn.isEnabled = true
-            Toast.makeText(requireContext(), "Backup saved!", Toast.LENGTH_SHORT).show()
-        }
-    }
-
-    private val restoreLauncher = registerForActivityResult(
-        ActivityResultContracts.OpenDocument()
-    ) { uri ->
-        if (uri == null) return@registerForActivityResult
-        viewLifecycleOwner.lifecycleScope.launch {
-            binding.restoreBtn.isEnabled = false
-            val count = runCatching {
-                withContext(Dispatchers.IO) {
-                    requireContext().contentResolver.openInputStream(uri)?.use { input ->
-                        repo.importBackupZip(input)
-                    } ?: 0
-                }
-            }.getOrDefault(0)
-            binding.restoreBtn.isEnabled = true
-            reloadVault()
-            Toast.makeText(requireContext(), "Restored $count video(s)", Toast.LENGTH_SHORT).show()
-        }
-    }
-
     override fun onCreateView(inflater: LayoutInflater, container: ViewGroup?, savedInstanceState: Bundle?): View {
         _binding = FragmentSavedBinding.inflate(inflater, container, false)
         return binding.root
@@ -170,15 +135,6 @@ class SavedFragment : Fragment() {
 
         binding.watchFeedBtn.setOnClickListener {
             if (filteredItems.isNotEmpty()) openFeed(0)
-        }
-
-        binding.backupBtn.setOnClickListener {
-            val dateStr = SimpleDateFormat("yyyy-MM-dd", Locale.US).format(Date())
-            backupLauncher.launch("tikvault_backup_$dateStr.zip")
-        }
-
-        binding.restoreBtn.setOnClickListener {
-            restoreLauncher.launch(arrayOf("application/zip"))
         }
 
         binding.clearVaultBtn.setOnClickListener {

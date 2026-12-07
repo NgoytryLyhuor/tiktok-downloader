@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <style name="Theme.TikVault" parent="Theme.Material3.Dark.NoActionBar">
+    <style name="Theme.TikVault" parent="Theme.Material3.DayNight.NoActionBar">
         <item name="colorPrimary">@color/accent_pink</item>
         <item name="colorSecondary">@color/accent_cyan</item>
         <item name="android:colorBackground">@color/bg_dark</item>
@@ -9,7 +9,9 @@
         <item name="android:navigationBarColor">@color/card_dark</item>
     </style>
 
-    <style name="Theme.TikVault.FullScreen" parent="Theme.TikVault">
+    <style name="Theme.TikVault.FullScreen" parent="Theme.Material3.Dark.NoActionBar">
+        <item name="colorPrimary">@color/accent_pink</item>
+        <item name="colorSecondary">@color/accent_cyan</item>
         <item name="android:statusBarColor">#000000</item>
         <item name="android:navigationBarColor">#000000</item>
     </style>

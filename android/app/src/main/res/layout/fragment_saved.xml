@@ -39,46 +39,25 @@
 
                 <com.google.android.material.button.MaterialButton
                     android:id="@+id/watchFeedBtn"
-                    android:layout_width="wrap_content"
-                    android:layout_height="34dp"
-                    android:layout_marginEnd="6dp"
+                    android:layout_width="0dp"
+                    android:layout_height="36dp"
+                    android:layout_marginEnd="8dp"
+                    android:layout_weight="1"
                     android:minWidth="0dp"
-                    android:paddingHorizontal="10dp"
+                    android:paddingHorizontal="12dp"
                     android:text="Watch Feed"
-                    android:textSize="11.5sp" />
-
-                <com.google.android.material.button.MaterialButton
-                    android:id="@+id/backupBtn"
-                    style="@style/Widget.Material3.Button.OutlinedButton"
-                    android:layout_width="wrap_content"
-                    android:layout_height="34dp"
-                    android:layout_marginEnd="6dp"
-                    android:minWidth="0dp"
-                    android:paddingHorizontal="8dp"
-                    android:text="Backup"
-                    android:textSize="11.5sp" />
-
-                <com.google.android.material.button.MaterialButton
-                    android:id="@+id/restoreBtn"
-                    style="@style/Widget.Material3.Button.OutlinedButton"
-                    android:layout_width="wrap_content"
-                    android:layout_height="34dp"
-                    android:layout_marginEnd="6dp"
-                    android:minWidth="0dp"
-                    android:paddingHorizontal="8dp"
-                    android:text="Restore"
-                    android:textSize="11.5sp" />
+                    android:textSize="12sp" />
 
                 <com.google.android.material.button.MaterialButton
                     android:id="@+id/clearVaultBtn"
                     style="@style/Widget.Material3.Button.OutlinedButton"
                     android:layout_width="wrap_content"
-                    android:layout_height="34dp"
+                    android:layout_height="36dp"
                     android:minWidth="0dp"
-                    android:paddingHorizontal="8dp"
+                    android:paddingHorizontal="12dp"
                     android:text="Clear"
                     android:textColor="@color/danger_red"
-                    android:textSize="11.5sp" />
+                    android:textSize="12sp" />
             </LinearLayout>
 
             <LinearLayout

@@ -1,11 +1,12 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <color name="bg_dark">#0B0D14</color>
-    <color name="card_dark">#141824</color>
-    <color name="card_border">#23293B</color>
-    <color name="text_primary">#F3F6FF</color>
-    <color name="text_muted">#9AA4BF</color>
+    <!-- Light mode defaults -->
+    <color name="bg_dark">#F5F7FB</color>
+    <color name="card_dark">#FFFFFF</color>
+    <color name="card_border">#E2E8F0</color>
+    <color name="text_primary">#0F172A</color>
+    <color name="text_muted">#64748B</color>
     <color name="accent_pink">#FE2C55</color>
-    <color name="accent_cyan">#25F4EE</color>
-    <color name="danger_red">#EF4444</color>
+    <color name="accent_cyan">#0EA5E9</color>
+    <color name="danger_red">#DC2626</color>
 </resources>

@@ -186,7 +186,7 @@ class VaultRepository(private val rootDir: File) {
         }
     }
 
-    fun importBackupZip(input: InputStream): Int {
+    fun importBackupZip(input: InputStream, onProgress: (Int, Int) -> Unit = { _, _ -> }): Int {
         val tempDir = File(vaultDir, "restore_tmp").apply {
             deleteRecursively()
             mkdirs()
@@ -220,11 +220,12 @@ class VaultRepository(private val rootDir: File) {
             }
             val existingIds = getActiveIdSet()
             var count = 0
-            for (item in imported) {
-                if (existingIds.contains(item.id)) continue
-                val srcVid = resolveWithin(tempDir, "videos/${item.filename}") ?: continue
-                if (!srcVid.exists()) continue
-                val dstVid = resolveWithin(videosDir, item.filename) ?: continue
+            imported.forEachIndexed { idx, item ->
+                onProgress(idx + 1, imported.size)
+                if (existingIds.contains(item.id)) return@forEachIndexed
+                val srcVid = resolveWithin(tempDir, "videos/${item.filename}") ?: return@forEachIndexed
+                if (!srcVid.exists()) return@forEachIndexed
+                val dstVid = resolveWithin(videosDir, item.filename) ?: return@forEachIndexed
                 dstVid.parentFile?.mkdirs()
                 srcVid.copyTo(dstVid, overwrite = true)
                 item.avatarFile?.let { av ->

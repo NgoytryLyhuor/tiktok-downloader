@@ -37,6 +37,10 @@
             android:exported="false"
             android:theme="@style/Theme.TikVault.FullScreen" />
 
+        <activity
+            android:name=".SettingsActivity"
+            android:exported="false" />
+
         <service
             android:name="androidx.work.impl.foreground.SystemForegroundService"
             android:foregroundServiceType="dataSync"
