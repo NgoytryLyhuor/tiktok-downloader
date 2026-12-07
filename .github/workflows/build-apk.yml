@@ -25,6 +25,23 @@ jobs:
         with:
           gradle-version: '8.7'
 
+      - name: Configure stable release signing (optional)
+        working-directory: android
+        env:
+          KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
+          KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
+        run: |
+          if [ -n "$KEYSTORE_BASE64" ] && [ -n "$KEYSTORE_PASSWORD" ] && [ -n "$KEY_ALIAS" ] && [ -n "$KEY_PASSWORD" ]; then
+            echo "$KEYSTORE_BASE64" | base64 -d > keystore.jks
+            printf 'storeFile=keystore.jks\nstorePassword=%s\nkeyAlias=%s\nkeyPassword=%s\n' \
+              "$KEYSTORE_PASSWORD" "$KEY_ALIAS" "$KEY_PASSWORD" > keystore.properties
+            echo "Stable signing key configured; updates will keep app data."
+          else
+            echo "Signing secrets not configured yet; falling back to the debug key."
+          fi
+
       - name: Run unit tests & build Debug APK
         working-directory: android
         run: gradle testDebugUnitTest assembleDebug --no-daemon --max-workers=2
@@ -34,3 +51,8 @@ jobs:
         with:
           name: TikVault-Android-APK
           path: android/app/build/outputs/apk/debug/app-debug.apk
+
+      - name: Remove signing material from runner
+        if: always()
+        working-directory: android
+        run: rm -f keystore.jks keystore.properties

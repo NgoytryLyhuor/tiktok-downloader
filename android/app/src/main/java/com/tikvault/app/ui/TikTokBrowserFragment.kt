@@ -1,4 +1,4 @@
-package com.tikvault.app.ui
+﻿package com.tikvault.app.ui
 
 import android.annotation.SuppressLint
 import android.os.Bundle
@@ -34,23 +34,18 @@ class TikTokBrowserFragment : Fragment() {
     private var desktopMode = true
     private val gson = Gson()
     private var pendingGrabUrls: List<String> = emptyList()
-    private var downloadAfterTxtSave = false
+    private val accumulatedLinks = linkedSetOf<String>()
 
     private val saveTxtLauncher = registerForActivityResult(
         ActivityResultContracts.CreateDocument("text/plain")
     ) { uri ->
         val urls = pendingGrabUrls
-        val shouldDownload = downloadAfterTxtSave
         pendingGrabUrls = emptyList()
-        downloadAfterTxtSave = false
         if (uri != null && urls.isNotEmpty()) {
             requireContext().contentResolver.openOutputStream(uri)?.use { out ->
                 out.write(urls.joinToString("\n").toByteArray(Charsets.UTF_8))
             }
             Toast.makeText(requireContext(), "Saved ${urls.size} links to .txt!", Toast.LENGTH_SHORT).show()
-        }
-        if (shouldDownload && urls.isNotEmpty()) {
-            (activity as? MainActivity)?.enqueueBackgroundDownload(urls)
         }
     }
 
@@ -120,6 +115,13 @@ class TikTokBrowserFragment : Fragment() {
             navigateToInput()
         }
 
+        seedAccumulatedLinks()
+        updateAccumulatedCount()
+        binding.browserCountText.setOnLongClickListener {
+            clearAccumulatedLinks()
+            true
+        }
+
         binding.modeToggleBtn.setOnClickListener {
             desktopMode = !desktopMode
             applyWebMode()
@@ -152,11 +154,25 @@ class TikTokBrowserFragment : Fragment() {
 
             val js = """
                 (function() {
-                  const urls = [...new Set(
-                    Array.from(document.querySelectorAll('a[href*="/video/"]'))
-                      .map(a => a.href.split('?')[0])
-                  )];
-                  return JSON.stringify(urls);
+                  const seen = new Set();
+                  const out = [];
+                  const anchors = Array.from(document.querySelectorAll('a[href*="/video/"], a[href*="/photo/"]'));
+                  for (const a of anchors) {
+                    try {
+                      const u = new URL(a.href, location.href);
+                      const host = u.hostname || '';
+                      if (host !== 'tiktok.com' && !host.endsWith('.tiktok.com')) continue;
+                      u.search = '';
+                      u.hash = '';
+                      const href = u.href;
+                      if (href.indexOf('/video/') === -1 && href.indexOf('/photo/') === -1) continue;
+                      if (!seen.has(href)) {
+                        seen.add(href);
+                        out.push(href);
+                      }
+                    } catch (e) {}
+                  }
+                  return JSON.stringify(out);
                 })();
             """.trimIndent()
 
@@ -164,25 +180,74 @@ class TikTokBrowserFragment : Fragment() {
                 if (_binding == null || !isAdded) return@evaluateJavascript
                 val unquoted = runCatching { gson.fromJson(resultJson, String::class.java) }.getOrNull() ?: "[]"
                 val type = object : TypeToken<List<String>>() {}.type
-                val urls: List<String> = runCatching { gson.fromJson<List<String>>(unquoted, type) }.getOrDefault(emptyList())
-                binding.browserCountText.text = "Found ${urls.size} video link(s)"
-                if (urls.isEmpty()) {
-                    Toast.makeText(requireContext(), "No video links found on page yet.", Toast.LENGTH_SHORT).show()
+                val found: List<String> = runCatching {
+                    gson.fromJson<List<String>>(unquoted, type)
+                }.getOrDefault(emptyList())
+
+                found.mapNotNull { normalizeUrl(it) }.forEach { accumulatedLinks.add(it) }
+                persistAccumulatedLinks()
+                updateAccumulatedCount()
+
+                if (accumulatedLinks.isEmpty()) {
+                    Toast.makeText(requireContext(), "No video or photo links found on page yet.", Toast.LENGTH_SHORT).show()
                     return@evaluateJavascript
                 }
-                // Always back up links internally first so they are never lost
-                val backupFile = File(File(requireContext().filesDir, "vault").apply { mkdirs() }, "last_grabbed.txt")
-                backupFile.writeText(urls.joinToString("\n"))
 
-                pendingGrabUrls = urls
-                downloadAfterTxtSave = startDownload
-                val stamp = SimpleDateFormat("yyyyMMdd_HHmm", Locale.US).format(Date())
-                saveTxtLauncher.launch("tiktok_links_${urls.size}_$stamp.txt")
+                val urls = accumulatedLinks.toList()
+                if (startDownload) {
+                    (activity as? MainActivity)?.enqueueBackgroundDownload(urls)
+                    Toast.makeText(requireContext(), "Queued ${urls.size} accumulated link(s)", Toast.LENGTH_SHORT).show()
+                } else {
+                    pendingGrabUrls = urls
+                    val stamp = SimpleDateFormat("yyyyMMdd_HHmm", Locale.US).format(Date())
+                    saveTxtLauncher.launch("tiktok_links_${urls.size}_$stamp.txt")
+                }
             }
         }
 
         binding.saveTxtBtn.setOnClickListener { extractVisibleLinks(startDownload = false) }
         binding.grabLinksBtn.setOnClickListener { extractVisibleLinks(startDownload = true) }
+    }
+
+    private fun backupFile(): File =
+        File(File(requireContext().filesDir, "vault").apply { mkdirs() }, "last_grabbed.txt")
+
+    private fun normalizeUrl(raw: String): String? {
+        val trimmed = raw.trim()
+        if (trimmed.isBlank()) return null
+        val withoutHash = trimmed.substringBefore('#')
+        val withoutQuery = withoutHash.substringBefore('?')
+        if (!withoutQuery.contains("/video/") && !withoutQuery.contains("/photo/")) return null
+        return withoutQuery
+    }
+
+    private fun seedAccumulatedLinks() {
+        val seeded = runCatching {
+            backupFile().takeIf { it.exists() }?.readLines().orEmpty()
+        }.getOrDefault(emptyList())
+        seeded.mapNotNull { normalizeUrl(it) }.forEach { accumulatedLinks.add(it) }
+    }
+
+    private fun persistAccumulatedLinks() {
+        runCatching {
+            backupFile().writeText(accumulatedLinks.joinToString("\n"))
+        }
+    }
+
+    private fun updateAccumulatedCount() {
+        if (_binding == null) return
+        binding.browserCountText.text = if (accumulatedLinks.isEmpty()) {
+            "Open Liked/Videos tab, then Grab & Save"
+        } else {
+            "Accumulated ${accumulatedLinks.size} link(s) ??hold to clear"
+        }
+    }
+
+    private fun clearAccumulatedLinks() {
+        accumulatedLinks.clear()
+        runCatching { backupFile().delete() }
+        updateAccumulatedCount()
+        Toast.makeText(requireContext(), "Cleared accumulated links.", Toast.LENGTH_SHORT).show()
     }
 
     override fun onDestroyView() {
@@ -192,3 +257,4 @@ class TikTokBrowserFragment : Fragment() {
         super.onDestroyView()
     }
 }
+

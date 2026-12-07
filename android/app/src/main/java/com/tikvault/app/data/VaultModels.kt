@@ -12,7 +12,10 @@ data class VideoItem(
     val sizeBytes: Long = 0L,
     val favorite: Boolean = false,
     val savedAt: Long = System.currentTimeMillis(),
-    val deletedAt: Long? = null
+    val deletedAt: Long? = null,
+    val cover: String = "",
+    val avatarUrl: String = "",
+    val watermarked: Boolean = false
 )
 
 data class ResolvedTikTok(
@@ -24,12 +27,14 @@ data class ResolvedTikTok(
     val videoUrl: String,
     val avatarUrl: String,
     val filename: String,
-    val sourceUrl: String
+    val sourceUrl: String,
+    val cover: String = "",
+    val watermarked: Boolean = false
 )
 
 object LinkExtractor {
     private val URL_REGEX = Regex("""https?://[^\s"'<>]+tiktok\.com[^\s"'<>]*""", RegexOption.IGNORE_CASE)
-    private val VIDEO_ID_REGEX = Regex("""/video/(\d+)""")
+    private val VIDEO_ID_REGEX = Regex("""/(?:video|photo)/(\d+)""")
 
     fun extractLinks(raw: String): List<String> {
         return URL_REGEX.findAll(raw).map { it.value.trim() }.distinct().toList()

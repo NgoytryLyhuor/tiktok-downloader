@@ -16,11 +16,66 @@
         android:orientation="horizontal"
         android:padding="8dp">
 
+        <FrameLayout
+            android:id="@+id/cardThumbFrame"
+            android:layout_width="50dp"
+            android:layout_height="66dp"
+            android:layout_marginEnd="6dp"
+            android:background="@color/bg_dark">
+
+            <ImageView
+                android:id="@+id/cardThumb"
+                android:layout_width="match_parent"
+                android:layout_height="match_parent"
+                android:contentDescription="Video thumbnail"
+                android:scaleType="centerCrop" />
+
+            <TextView
+                android:id="@+id/cardPhotoBadge"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_gravity="bottom|start"
+                android:background="@color/accent_cyan"
+                android:paddingHorizontal="3dp"
+                android:paddingVertical="1dp"
+                android:text="PHOTO"
+                android:textColor="@color/bg_dark"
+                android:textSize="7sp"
+                android:textStyle="bold"
+                android:visibility="gone" />
+
+            <TextView
+                android:id="@+id/cardWmBadge"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_gravity="top|end"
+                android:background="#CC000000"
+                android:paddingHorizontal="3dp"
+                android:paddingVertical="1dp"
+                android:text="WM"
+                android:textColor="@color/accent_cyan"
+                android:textSize="7sp"
+                android:textStyle="bold"
+                android:visibility="gone" />
+
+            <TextView
+                android:id="@+id/cardSelectCheck"
+                android:layout_width="match_parent"
+                android:layout_height="match_parent"
+                android:background="#99000000"
+                android:gravity="center"
+                android:text="✓"
+                android:textColor="@color/accent_cyan"
+                android:textSize="20sp"
+                android:textStyle="bold"
+                android:visibility="gone" />
+        </FrameLayout>
+
         <ImageView
             android:id="@+id/cardAvatar"
-            android:layout_width="38dp"
-            android:layout_height="38dp"
-            android:layout_marginEnd="10dp"
+            android:layout_width="34dp"
+            android:layout_height="34dp"
+            android:layout_marginEnd="7dp"
             android:background="@color/bg_dark"
             android:scaleType="centerCrop" />
 
@@ -54,32 +109,44 @@
             android:id="@+id/cardPrimaryBtn"
             android:layout_width="wrap_content"
             android:layout_height="32dp"
-            android:layout_marginEnd="4dp"
+            android:layout_marginEnd="3dp"
             android:minWidth="0dp"
-            android:paddingHorizontal="10dp"
+            android:paddingHorizontal="8dp"
             android:text="Play"
-            android:textSize="11.5sp" />
+            android:textSize="11sp" />
 
         <com.google.android.material.button.MaterialButton
             android:id="@+id/cardFavBtn"
             style="@style/Widget.Material3.Button.OutlinedButton"
-            android:layout_width="34dp"
+            android:layout_width="30dp"
             android:layout_height="32dp"
-            android:layout_marginEnd="4dp"
+            android:layout_marginEnd="3dp"
             android:minWidth="0dp"
             android:padding="0dp"
             android:text="♥"
+            android:textSize="11sp" />
+
+        <com.google.android.material.button.MaterialButton
+            android:id="@+id/cardShareBtn"
+            style="@style/Widget.Material3.Button.OutlinedButton"
+            android:layout_width="30dp"
+            android:layout_height="32dp"
+            android:layout_marginEnd="3dp"
+            android:contentDescription="Share"
+            android:minWidth="0dp"
+            android:padding="0dp"
+            android:text="↗"
             android:textSize="12sp" />
 
         <com.google.android.material.button.MaterialButton
             android:id="@+id/cardDeleteBtn"
             style="@style/Widget.Material3.Button.OutlinedButton"
-            android:layout_width="34dp"
+            android:layout_width="30dp"
             android:layout_height="32dp"
             android:minWidth="0dp"
             android:padding="0dp"
             android:text="✕"
             android:textColor="@color/danger_red"
-            android:textSize="12sp" />
+            android:textSize="11sp" />
     </LinearLayout>
 </com.google.android.material.card.MaterialCardView>

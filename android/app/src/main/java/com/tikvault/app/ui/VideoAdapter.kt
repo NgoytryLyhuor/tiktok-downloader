@@ -1,13 +1,23 @@
-package com.tikvault.app.ui
+﻿package com.tikvault.app.ui
 
+import android.graphics.Bitmap
+import android.media.MediaMetadataRetriever
+import android.os.Handler
+import android.os.Looper
+import android.util.LruCache
 import android.view.LayoutInflater
+import android.view.View
 import android.view.ViewGroup
+import android.widget.ImageView
+import android.widget.TextView
 import androidx.recyclerview.widget.RecyclerView
 import coil.load
 import coil.transform.CircleCropTransformation
 import com.tikvault.app.data.VaultRepository
 import com.tikvault.app.data.VideoItem
 import com.tikvault.app.databinding.ItemVideoCardBinding
+import com.tikvault.app.databinding.ItemVideoGridBinding
+import java.util.concurrent.Executors
 import java.util.concurrent.TimeUnit
 import kotlin.math.max
 
@@ -16,62 +26,280 @@ class VideoAdapter(
     private val onPlayOrRestore: (Int, VideoItem) -> Unit,
     private val onFav: (VideoItem) -> Unit,
     private val onDelete: (VideoItem) -> Unit,
+    private val onShare: (VideoItem) -> Unit,
     private val onProfile: (VideoItem) -> Unit,
-    private val onAvatar: (VideoItem) -> Unit
-) : RecyclerView.Adapter<VideoAdapter.VH>() {
+    private val onAvatar: (VideoItem) -> Unit,
+    private val onSelectionChanged: (Int) -> Unit = {},
+    private val onLongPressItem: (VideoItem) -> Unit = {}
+) : RecyclerView.Adapter<RecyclerView.ViewHolder>() {
+
+    companion object {
+        private const val TYPE_LIST = 0
+        private const val TYPE_GRID = 1
+        private const val PHOTO = "PHOTO"
+    }
 
     private var items: List<VideoItem> = emptyList()
     private var trashMode: Boolean = false
+    private var gridMode: Boolean = false
+    private var selectionMode: Boolean = false
+    private val selectedIds = linkedSetOf<String>()
+
+    private val thumbCache = object : LruCache<String, Bitmap>(16 * 1024 * 1024) {
+        override fun sizeOf(key: String, value: Bitmap): Int = value.byteCount
+    }
+    private val thumbExecutor = Executors.newFixedThreadPool(2)
+    private val mainHandler = Handler(Looper.getMainLooper())
 
     fun submitList(list: List<VideoItem>, isTrash: Boolean) {
         items = list
         trashMode = isTrash
+        val validIds = list.map { it.id }.toSet()
+        selectedIds.retainAll(validIds)
+        if (selectionMode && selectedIds.isEmpty()) selectionMode = false
+        notifyDataSetChanged()
+        onSelectionChanged(selectedIds.size)
+    }
+
+    fun setGridMode(enabled: Boolean) {
+        if (gridMode == enabled) return
+        gridMode = enabled
         notifyDataSetChanged()
     }
 
-    override fun onCreateViewHolder(parent: ViewGroup, viewType: Int): VH {
-        val binding = ItemVideoCardBinding.inflate(LayoutInflater.from(parent.context), parent, false)
-        return VH(binding)
+    fun isGridMode(): Boolean = gridMode
+
+    fun setSelectionMode(enabled: Boolean) {
+        selectionMode = enabled
+        if (!enabled) selectedIds.clear()
+        notifyDataSetChanged()
+        onSelectionChanged(selectedIds.size)
+    }
+
+    fun isSelectionMode(): Boolean = selectionMode
+
+    fun toggleSelection(item: VideoItem) {
+        if (!selectedIds.remove(item.id)) selectedIds.add(item.id)
+        if (selectedIds.isEmpty()) selectionMode = false
+        notifyDataSetChanged()
+        onSelectionChanged(selectedIds.size)
+    }
+
+    fun selectAll() {
+        selectedIds.clear()
+        selectedIds.addAll(items.map { it.id })
+        selectionMode = selectedIds.isNotEmpty()
+        notifyDataSetChanged()
+        onSelectionChanged(selectedIds.size)
+    }
+
+    fun selectedItems(): List<VideoItem> = items.filter { selectedIds.contains(it.id) }
+
+    fun selectedCount(): Int = selectedIds.size
+
+    fun release() {
+        thumbExecutor.shutdownNow()
+        thumbCache.evictAll()
+    }
+
+    override fun getItemViewType(position: Int): Int = if (gridMode) TYPE_GRID else TYPE_LIST
+
+    override fun onCreateViewHolder(parent: ViewGroup, viewType: Int): RecyclerView.ViewHolder {
+        val inflater = LayoutInflater.from(parent.context)
+        return if (viewType == TYPE_GRID) {
+            GridVH(ItemVideoGridBinding.inflate(inflater, parent, false))
+        } else {
+            ListVH(ItemVideoCardBinding.inflate(inflater, parent, false))
+        }
     }
 
     override fun getItemCount(): Int = items.size
 
-    override fun onBindViewHolder(holder: VH, position: Int) {
+    override fun onBindViewHolder(holder: RecyclerView.ViewHolder, position: Int) {
         val item = items[position]
-        val b = holder.binding
-        b.cardAuthor.text = item.author
-        val mb = item.sizeBytes / (1024.0 * 1024.0)
-        val sizeStr = if (mb >= 1.0) String.format("%.1f MB", mb) else "${item.sizeBytes / 1024} KB"
+        when (holder) {
+            is ListVH -> bindList(holder, item, position)
+            is GridVH -> bindGrid(holder, item, position)
+        }
+    }
 
+    private fun bindList(holder: ListVH, item: VideoItem, position: Int) {
+        val b = holder.binding
+        bindCommon(b.root, b.cardThumb, b.cardPhotoBadge, b.cardWmBadge, b.cardSelectCheck, b.cardAvatar, item)
+
+        b.cardAuthor.text = item.author
         if (trashMode && item.deletedAt != null) {
             val msLeft = (item.deletedAt + VaultRepository.SEVEN_DAYS_MS) - System.currentTimeMillis()
             val daysLeft = max(1L, TimeUnit.MILLISECONDS.toDays(msLeft) + 1L)
-            b.cardMeta.text = "${daysLeft}d left • ${item.title}"
+            b.cardMeta.text = "${daysLeft}d left ??${item.title}"
             b.cardPrimaryBtn.text = "Restore"
-            b.cardFavBtn.visibility = android.view.View.GONE
+            b.cardFavBtn.visibility = View.GONE
         } else {
-            b.cardMeta.text = "${item.quality} • $sizeStr • ${item.title}"
+            b.cardMeta.text = "${item.quality} ??${sizeLabel(item.sizeBytes)} ??${item.title}"
             b.cardPrimaryBtn.text = "Play"
-            b.cardFavBtn.visibility = android.view.View.VISIBLE
+            b.cardFavBtn.visibility = View.VISIBLE
             b.cardFavBtn.alpha = if (item.favorite) 1.0f else 0.4f
         }
 
-        val avFile = repo.avatarFile(item)
-        if (avFile != null && avFile.exists()) {
-            b.cardAvatar.load(avFile) {
-                transformations(CircleCropTransformation())
-            }
-            b.cardAvatar.setOnClickListener { onAvatar(item) }
+        b.cardAuthor.setOnClickListener { onProfile(item) }
+        b.cardPrimaryBtn.setOnClickListener {
+            if (selectionMode) toggleSelection(item) else onPlayOrRestore(position, item)
+        }
+        b.cardFavBtn.setOnClickListener { onFav(item) }
+        b.cardShareBtn.setOnClickListener { onShare(item) }
+        b.cardDeleteBtn.setOnClickListener { onDelete(item) }
+        b.cardThumb.setOnClickListener { handleCardClick(position, item) }
+        b.root.setOnClickListener { handleCardClick(position, item) }
+        b.root.setOnLongClickListener {
+            handleLongPress(item)
+            true
+        }
+    }
+
+    private fun bindGrid(holder: GridVH, item: VideoItem, position: Int) {
+        val b = holder.binding
+        bindCommon(b.root, b.cardThumb, b.cardPhotoBadge, b.cardWmBadge, b.cardSelectCheck, b.cardAvatar, item)
+
+        b.cardAuthor.text = item.author
+        if (trashMode && item.deletedAt != null) {
+            val msLeft = (item.deletedAt + VaultRepository.SEVEN_DAYS_MS) - System.currentTimeMillis()
+            val daysLeft = max(1L, TimeUnit.MILLISECONDS.toDays(msLeft) + 1L)
+            b.cardMeta.text = "${daysLeft}d left"
+            b.cardPrimaryBtn.text = "??
+            b.cardFavBtn.visibility = View.GONE
         } else {
-            b.cardAvatar.setImageResource(android.R.drawable.sym_def_app_icon)
-            b.cardAvatar.setOnClickListener { onProfile(item) }
+            b.cardMeta.text = "${item.quality} ??${sizeLabel(item.sizeBytes)}"
+            b.cardPrimaryBtn.text = "??
+            b.cardFavBtn.visibility = View.VISIBLE
+            b.cardFavBtn.alpha = if (item.favorite) 1.0f else 0.4f
         }
 
         b.cardAuthor.setOnClickListener { onProfile(item) }
-        b.cardPrimaryBtn.setOnClickListener { onPlayOrRestore(position, item) }
+        b.cardPrimaryBtn.setOnClickListener {
+            if (selectionMode) toggleSelection(item) else onPlayOrRestore(position, item)
+        }
         b.cardFavBtn.setOnClickListener { onFav(item) }
+        b.cardShareBtn.setOnClickListener { onShare(item) }
         b.cardDeleteBtn.setOnClickListener { onDelete(item) }
+        b.cardThumb.setOnClickListener { handleCardClick(position, item) }
+        b.root.setOnClickListener { handleCardClick(position, item) }
+        b.root.setOnLongClickListener {
+            handleLongPress(item)
+            true
+        }
     }
 
-    class VH(val binding: ItemVideoCardBinding) : RecyclerView.ViewHolder(binding.root)
+    private fun handleCardClick(position: Int, item: VideoItem) {
+        if (selectionMode) toggleSelection(item) else onPlayOrRestore(position, item)
+    }
+
+    private fun handleLongPress(item: VideoItem) {
+        if (selectionMode) toggleSelection(item) else onLongPressItem(item)
+    }
+
+    private fun bindCommon(
+        root: View,
+        thumb: ImageView,
+        photoBadge: TextView,
+        wmBadge: TextView,
+        check: TextView,
+        avatar: ImageView,
+        item: VideoItem
+    ) {
+        photoBadge.visibility = if (item.quality.equals(PHOTO, true)) View.VISIBLE else View.GONE
+        wmBadge.visibility = if (item.watermarked) View.VISIBLE else View.GONE
+
+        val selected = selectedIds.contains(item.id)
+        check.visibility = if (selectionMode) View.VISIBLE else View.GONE
+        check.text = if (selected) "?? else "??
+        root.alpha = if (selectionMode && !selected) 0.55f else 1.0f
+
+        bindThumb(thumb, item)
+        bindAvatar(avatar, item)
+    }
+
+    private fun bindAvatar(imageView: ImageView, item: VideoItem) {
+        val avFile = repo.avatarFile(item)
+        if (avFile != null && avFile.exists()) {
+            imageView.load(avFile) {
+                transformations(CircleCropTransformation())
+            }
+            imageView.setOnClickListener { onAvatar(item) }
+        } else {
+            imageView.setImageResource(android.R.drawable.sym_def_app_icon)
+            imageView.setOnClickListener { onProfile(item) }
+        }
+    }
+
+    private fun bindThumb(thumb: ImageView, item: VideoItem) {
+        val key = item.filename
+        thumb.tag = key
+
+        if (item.quality.equals(PHOTO, true)) {
+            val cover = item.cover.takeIf { it.isNotBlank() }
+                ?: item.avatarUrl.takeIf { it.isNotBlank() }
+            if (cover != null) {
+                thumb.load(cover) { crossfade(true) }
+            } else {
+                thumb.setImageResource(android.R.drawable.ic_menu_gallery)
+            }
+            return
+        }
+
+        val cached = thumbCache.get(key)
+        if (cached != null && !cached.isRecycled) {
+            thumb.setImageBitmap(cached)
+            return
+        }
+
+        thumb.setImageResource(android.R.drawable.ic_menu_gallery)
+        if (thumbExecutor.isShutdown) return
+
+        val file = repo.videoFile(item)
+        thumbExecutor.execute {
+            val bitmap = runCatching {
+                if (!file.exists()) return@runCatching null
+                val retriever = MediaMetadataRetriever()
+                try {
+                    retriever.setDataSource(file.absolutePath)
+                    val raw = retriever.getFrameAtTime(0, MediaMetadataRetriever.OPTION_CLOSEST_SYNC)
+                    raw?.let { scaleThumbnail(it) }
+                } finally {
+                    retriever.release()
+                }
+            }.getOrNull()
+
+            mainHandler.post {
+                if (bitmap != null) {
+                    thumbCache.put(key, bitmap)
+                    if (thumb.tag == key) thumb.setImageBitmap(bitmap)
+                } else if (thumb.tag == key) {
+                    val fallback = item.cover.takeIf { it.isNotBlank() }
+                        ?: item.avatarUrl.takeIf { it.isNotBlank() }
+                    if (fallback != null) {
+                        thumb.load(fallback) { crossfade(true) }
+                    }
+                }
+            }
+        }
+    }
+
+    private fun scaleThumbnail(src: Bitmap): Bitmap {
+        val targetWidth = 320
+        if (src.width <= targetWidth) return src
+        val ratio = targetWidth.toFloat() / src.width.toFloat()
+        val targetHeight = (src.height * ratio).toInt().coerceAtLeast(1)
+        val scaled = Bitmap.createScaledBitmap(src, targetWidth, targetHeight, true)
+        if (scaled !== src) src.recycle()
+        return scaled
+    }
+
+    private fun sizeLabel(bytes: Long): String {
+        val mb = bytes / (1024.0 * 1024.0)
+        return if (mb >= 1.0) String.format("%.1f MB", mb) else "${bytes / 1024} KB"
+    }
+
+    class ListVH(val binding: ItemVideoCardBinding) : RecyclerView.ViewHolder(binding.root)
+    class GridVH(val binding: ItemVideoGridBinding) : RecyclerView.ViewHolder(binding.root)
 }
+

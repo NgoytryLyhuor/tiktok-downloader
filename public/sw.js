@@ -1,4 +1,4 @@
-const CACHE_NAME = "tikvault-v20";
+﻿const CACHE_NAME = "tikvault-v21";
 const APP_SHELL = ["/", "/index.html", "/storage.js", "/manifest.webmanifest", "/icon.svg"];
 
 self.addEventListener("install", (event) => {
@@ -26,3 +26,4 @@ self.addEventListener("fetch", (event) => {
     })
   );
 });
+

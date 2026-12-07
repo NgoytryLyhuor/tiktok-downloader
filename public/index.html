@@ -1,4 +1,4 @@
-<!DOCTYPE html>
+﻿<!DOCTYPE html>
 <html lang="en">
 <head>
   <meta charset="UTF-8" />
@@ -10,7 +10,7 @@
   <link rel="manifest" href="/manifest.webmanifest" />
   <link rel="icon" href="/icon.svg" type="image/svg+xml" />
   <link rel="apple-touch-icon" href="/icon.svg" />
-  <title>TikVault — Private TikTok Downloader</title>
+  <title>TikVault ??Private TikTok Downloader</title>
   <script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js" defer></script>
   <style>
     :root {
@@ -223,13 +223,60 @@
     .batch-actions { display: none; gap: 6px; flex-wrap: wrap; margin-bottom: 10px; }
     .batch-actions.visible { display: flex; }
 
-    .lib-filters {
+    .batch-status {
+      display: none;
+      margin-top: 10px;
+      border: 1px solid var(--card-border);
+      border-radius: 10px;
+      background: #0c0f18;
+      padding: 9px 10px;
+    }
+    .batch-status.visible { display: block; }
+    .batch-status-grid {
       display: grid;
-      grid-template-columns: 1fr auto auto;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 6px;
+      text-align: center;
+    }
+    .bs-num { display: block; font-size: 15px; font-weight: 800; }
+    .bs-label { display: block; font-size: 9.5px; color: var(--muted); text-transform: uppercase; letter-spacing: 0.04em; }
+    .bs-done .bs-num { color: var(--ok); }
+    .bs-failed .bs-num { color: var(--err); }
+    .bs-skipped .bs-num { color: var(--muted); }
+    .batch-status-actions { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
+    .batch-status-actions .btn { flex: 1 1 90px; }
+
+    .lib-filters {
+      display: flex;
+      flex-wrap: wrap;
       gap: 6px;
       margin-top: 10px;
       align-items: center;
     }
+    .lib-filters #searchInput { flex: 1 1 180px; }
+    .lib-filters #sortSelect { flex: 0 0 auto; width: auto; padding: 7px 8px; font-size: 11.5px; }
+
+    .bulk-bar {
+      display: none;
+      flex-wrap: wrap;
+      gap: 6px;
+      align-items: center;
+      margin-top: 8px;
+      padding: 8px;
+      border: 1px solid rgba(37, 244, 238, 0.3);
+      border-radius: 10px;
+      background: rgba(37, 244, 238, 0.06);
+    }
+    .bulk-bar.visible { display: flex; }
+    .bulk-count { font-size: 11.5px; font-weight: 700; color: var(--accent-2); margin-right: auto; }
+    .select-check {
+      width: 18px;
+      height: 18px;
+      accent-color: var(--accent);
+      flex-shrink: 0;
+      cursor: pointer;
+    }
+    .item.selected { border-color: var(--accent-2); box-shadow: 0 0 0 1px rgba(37, 244, 238, 0.4); }
 
     .avatar-btn {
       display: inline-flex;
@@ -393,6 +440,24 @@
     }
 
     .results { display: grid; grid-template-columns: 1fr; gap: 8px; }
+    .results.grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .results.grid .item {
+      flex-direction: column;
+      align-items: stretch;
+      padding: 0;
+      overflow: hidden;
+      position: relative;
+    }
+    .results.grid .thumb { width: 100%; height: 150px; border-radius: 0; }
+    .results.grid .item-info { padding: 7px 9px 0; }
+    .results.grid .item-actions {
+      padding: 7px 9px 9px;
+      flex-direction: row;
+      align-items: center;
+      justify-content: space-between;
+    }
+    .results.grid .item-actions .btn { flex: 1; }
+    .results.grid .select-check { position: absolute; top: 7px; left: 7px; z-index: 2; }
     .item {
       display: flex;
       gap: 10px;
@@ -413,6 +478,16 @@
       background: #0c0f18;
       flex-shrink: 0;
     }
+    .thumb-fallback {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 20px;
+      font-weight: 800;
+      color: #fff;
+      background: linear-gradient(135deg, var(--accent), var(--accent-2));
+    }
+    .results.grid .thumb-fallback { font-size: 34px; }
     .item-info { flex: 1; min-width: 0; }
     .item-author {
       font-weight: 700;
@@ -430,6 +505,16 @@
       border-radius: 5px;
       background: rgba(37, 244, 238, 0.16);
       color: var(--accent-2);
+    }
+    .q-badge.wm-badge { background: rgba(239, 68, 68, 0.2); color: #fca5a5; }
+    .q-badge.photo-badge { background: rgba(254, 44, 85, 0.2); color: #ff8aa0; }
+    .q-badge.sd-badge { background: rgba(245, 158, 11, 0.18); color: #fbbf24; }
+    .sd-note {
+      display: inline-block;
+      margin-top: 3px;
+      font-size: 10px;
+      font-weight: 700;
+      color: #fbbf24;
     }
     .folder-badge {
       font-size: 9.5px;
@@ -559,8 +644,10 @@
       right: 0;
       z-index: 1002;
       display: flex;
+      flex-wrap: wrap;
       justify-content: space-between;
       align-items: center;
+      gap: 6px;
       padding: calc(10px + env(safe-area-inset-top)) 12px 10px;
       background: linear-gradient(to bottom, rgba(0, 0, 0, 0.72), transparent);
       pointer-events: none;
@@ -626,6 +713,15 @@
       background: #000;
       transform: translateZ(0);
     }
+    .feed-slide .feed-photo {
+      width: 100%;
+      height: 100%;
+      max-width: 520px;
+      object-fit: contain;
+      background: #000;
+      transform: translateZ(0);
+      cursor: zoom-out;
+    }
     .feed-pause-badge {
       position: absolute;
       pointer-events: none;
@@ -648,33 +744,60 @@
       left: 0;
       right: 0;
       bottom: 0;
-      padding: 36px 14px calc(18px + env(safe-area-inset-bottom));
-      background: linear-gradient(to top, rgba(0, 0, 0, 0.85), rgba(0, 0, 0, 0.3) 65%, transparent);
+      padding: 10px 14px calc(28px + env(safe-area-inset-bottom));
+      background: none;
       display: flex;
       justify-content: space-between;
       align-items: flex-end;
       gap: 10px;
       max-width: 520px;
       margin: 0 auto;
+      pointer-events: none;
     }
-    .feed-meta { flex: 1; min-width: 0; }
+    .feed-meta { flex: 1; min-width: 0; pointer-events: none; }
     .feed-author {
       font-weight: 800;
       font-size: 14px;
-      margin-bottom: 3px;
-      display: flex;
+      margin-bottom: 0;
+      display: inline-flex;
       align-items: center;
       gap: 6px;
+      max-width: 100%;
+      pointer-events: auto;
+      background: rgba(0,0,0,0.28);
+      padding: 4px 8px;
+      border-radius: 999px;
+      backdrop-filter: blur(2px);
+    }
+    .feed-info-btn {
+      border: 1px solid rgba(255,255,255,0.25);
+      background: rgba(0,0,0,0.28);
+      color: #fff;
+      width: 24px;
+      height: 24px;
+      border-radius: 50%;
+      font-size: 12px;
+      font-weight: 800;
+      cursor: pointer;
+      flex-shrink: 0;
+      pointer-events: auto;
     }
     .feed-caption {
+      display: none;
+      margin-top: 8px;
       font-size: 12px;
-      color: rgba(255, 255, 255, 0.85);
-      display: -webkit-box;
-      -webkit-line-clamp: 2;
-      -webkit-box-orient: vertical;
-      overflow: hidden;
+      color: rgba(255, 255, 255, 0.92);
+      background: rgba(0,0,0,0.55);
+      padding: 8px 10px;
+      border-radius: 10px;
+      max-width: min(86vw, 420px);
+      max-height: 28vh;
+      overflow: auto;
       word-break: break-word;
+      pointer-events: auto;
+      white-space: pre-wrap;
     }
+    .feed-caption.show { display: block; }
     .feed-side-actions {
       display: flex;
       flex-direction: column;
@@ -717,9 +840,9 @@
 <body>
   <div class="container">
     <header>
-      <div class="badge">PWA • No Watermark • Private Vault</div>
+      <div class="badge">PWA ??No Watermark ??Private Vault</div>
       <h1>TikVault Downloader</h1>
-      <p class="subtitle">Auto-saves HD TikToks inside this app — never into your phone Gallery</p>
+      <p class="subtitle">Auto-saves HD TikToks inside this app ??never into your phone Gallery</p>
     </header>
 
     <div id="installBanner" class="install-banner">
@@ -748,6 +871,9 @@
 
         <div id="tab-batch" class="panel">
           <textarea id="batchUrls" placeholder="Paste multiple TikTok links here (one per line)..."></textarea>
+          <div class="btn-row" style="margin-top:6px;">
+            <button id="reuseRecentBtn" class="btn btn-secondary btn-sm" style="display:none;">Reuse recent (0)</button>
+          </div>
         </div>
 
         <div id="tab-file" class="panel">
@@ -770,6 +896,20 @@
           </div>
           <div class="bar-bg"><div id="barFill" class="bar-fill"></div></div>
         </div>
+
+        <div id="batchStatus" class="batch-status">
+          <div class="batch-status-grid">
+            <div class="bs-done"><span id="batchDone" class="bs-num">0</span><span class="bs-label">Done</span></div>
+            <div><span id="batchTotal" class="bs-num">0</span><span class="bs-label">Total</span></div>
+            <div class="bs-failed"><span id="batchFailed" class="bs-num">0</span><span class="bs-label">Failed</span></div>
+            <div class="bs-skipped"><span id="batchSkipped" class="bs-num">0</span><span class="bs-label">Skipped</span></div>
+          </div>
+          <div class="batch-status-actions">
+            <button id="batchCancelBtn" class="btn btn-danger btn-sm" style="display:none;">Cancel</button>
+            <button id="batchRetryBtn" class="btn btn-cyan btn-sm" style="display:none;">Retry failed</button>
+            <button id="batchResumeBtn" class="btn btn-primary btn-sm" style="display:none;">Resume batch</button>
+          </div>
+        </div>
       </div>
 
       <div id="results" class="results"></div>
@@ -786,6 +926,8 @@
             </div>
             <div style="display:flex;gap:5px;flex-wrap:wrap;">
               <button id="watchFeedBtn" class="btn btn-cyan btn-sm">Watch Feed</button>
+              <button id="gridToggleBtn" class="btn btn-secondary btn-sm" title="Toggle grid/list view">Grid</button>
+              <button id="selectBtn" class="btn btn-secondary btn-sm" title="Bulk select">Select</button>
               <button id="backupBtn" class="btn btn-secondary btn-sm">Backup</button>
               <button id="restoreBtn" class="btn btn-secondary btn-sm">Restore</button>
               <button id="clearLibBtn" class="btn btn-danger btn-sm">Clear</button>
@@ -795,8 +937,21 @@
 
           <div class="lib-filters">
             <input id="searchInput" type="search" placeholder="Search @author or caption..." />
-            <button id="favFilterBtn" class="btn btn-secondary btn-sm btn-fav" title="Favorites only">♥</button>
+            <select id="sortSelect" title="Sort saved videos">
+              <option value="newest">Newest</option>
+              <option value="oldest">Oldest</option>
+              <option value="author">Author</option>
+              <option value="largest">Largest</option>
+            </select>
+            <button id="favFilterBtn" class="btn btn-secondary btn-sm btn-fav" title="Favorites only">??/button>
             <button id="trashFilterBtn" class="btn btn-secondary btn-sm" title="Recently Deleted (7 days)">Trash (<span id="trashCount">0</span>)</button>
+          </div>
+          <div id="bulkBar" class="bulk-bar">
+            <span id="bulkCount" class="bulk-count">0 selected</span>
+            <button id="bulkSelectAllBtn" class="btn btn-secondary btn-sm">Select all</button>
+            <button id="bulkFavBtn" class="btn btn-secondary btn-sm btn-fav">??Favorite</button>
+            <button id="bulkTrashBtn" class="btn btn-danger btn-sm">Move to Trash</button>
+            <button id="bulkExportBtn" class="btn btn-cyan btn-sm">Export links .txt</button>
           </div>
         </div>
         <div id="libraryList" class="results"></div>
@@ -808,8 +963,8 @@
       <div class="card">
         <strong style="font-size:14px;display:block;margin-bottom:8px;">Planned Next (Roadmap)</strong>
         <ul class="cl-list">
-          <li><strong>Retry Failed</strong> — One-tap button to re-fetch any failed links from a batch.</li>
-          <li><strong>Shuffle &amp; Auto-Next</strong> — Randomized playback and auto-scroll in Watch Feed.</li>
+          <li><strong>Background sync</strong> ??Keep downloading after the app is closed.</li>
+          <li><strong>Per-creator folders</strong> ??Group saved videos by creator.</li>
         </ul>
       </div>
 
@@ -817,7 +972,19 @@
         <strong style="font-size:14px;display:block;margin-bottom:10px;">Version History</strong>
 
         <div class="cl-entry latest">
-          <div class="cl-ver"><span>v1.16</span><span class="q-badge">Latest</span></div>
+          <div class="cl-ver"><span>v1.17</span><span class="q-badge">Latest</span></div>
+          <ul class="cl-list">
+            <li>Batch downloads can now be <strong>Cancelled</strong>, <strong>Retried</strong> and <strong>Resumed</strong> after a reload (session state).</li>
+            <li>Saved Library gained offline thumbnails, a <strong>Grid/List</strong> toggle, <strong>Sort</strong> (newest/oldest/author/largest) and <strong>bulk select</strong> actions.</li>
+            <li><strong>TikTok photo posts</strong> are saved as images with a PHOTO badge and shown as full-screen image slides in Watch Feed.</li>
+            <li>Creator avatars are now deduplicated into one avatar per creator; Watch Feed remembers playback positions.</li>
+            <li>Added <strong>Shuffle</strong>, <strong>Auto-next</strong>, <strong>WM</strong> (watermark) badges and an SD-quality note.</li>
+            <li><strong>Recent links</strong> collector remembers shared/pasted links and accepts <code>/photo/</code> links; Share Target now appends every shared link instead of replacing the list.</li>
+          </ul>
+        </div>
+
+        <div class="cl-entry">
+          <div class="cl-ver"><span>v1.16</span><span class="folder-badge">8ac2f96</span></div>
           <ul class="cl-list">
             <li>Added thin TikTok-style <strong>Seek Bar</strong> at the bottom of Watch Feed to scrub forward/back.</li>
             <li>Added <strong>Vault Backup &amp; Restore</strong> (export/import your saved videos &amp; avatars as a <code>.zip</code>).</li>
@@ -856,8 +1023,8 @@
         <div class="cl-entry">
           <div class="cl-ver"><span>v1.11</span><span class="folder-badge">0aa3178</span></div>
           <ul class="cl-list">
-            <li>3x faster vertical feed scrolling with <code>±3</code> video preloading.</li>
-            <li>Double-tap / double-click anywhere on a video to Like (<code>♥</code>) with heart animation.</li>
+            <li>3x faster vertical feed scrolling with <code>짹3</code> video preloading.</li>
+            <li>Double-tap / double-click anywhere on a video to Like (<code>??/code>) with heart animation.</li>
             <li>Moved Like &amp; Delete buttons to the top bar so they don't block the video.</li>
           </ul>
         </div>
@@ -901,14 +1068,14 @@
         <div class="cl-entry">
           <div class="cl-ver"><span>v1.5</span><span class="folder-badge">bb59f21</span></div>
           <ul class="cl-list">
-            <li>120Hz GPU-accelerated transitions and <code>±2</code> video preloading in feed.</li>
+            <li>120Hz GPU-accelerated transitions and <code>짹2</code> video preloading in feed.</li>
           </ul>
         </div>
 
         <div class="cl-entry">
           <div class="cl-ver"><span>v1.4</span><span class="folder-badge">d6bde58</span></div>
           <ul class="cl-list">
-            <li>Added Android Share Target, auto-save on fetch, duplicate skipping, 4-digit numeric PIN keypad, Search, and Favorites (<code>♥</code>).</li>
+            <li>Added Android Share Target, auto-save on fetch, duplicate skipping, 4-digit numeric PIN keypad, Search, and Favorites (<code>??/code>).</li>
           </ul>
         </div>
 
@@ -960,12 +1127,12 @@
 
   <!-- FULL-SCREEN CREATOR AVATAR VIEWER -->
   <div id="avatarLightbox" class="avatar-lightbox" role="dialog" aria-modal="true">
-    <button id="avatarLightboxClose" class="avatar-lightbox-close" aria-label="Close">✕</button>
+    <button id="avatarLightboxClose" class="avatar-lightbox-close" aria-label="Close">??/button>
     <img id="avatarLightboxImg" alt="Creator profile photo" />
     <div class="avatar-lightbox-caption">
       <strong id="avatarLightboxNick"></strong>
       <span id="avatarLightboxHandle"></span>
-      <span>Tap outside or ✕ to close</span>
+      <span>Tap outside or ??to close</span>
     </div>
   </div>
 
@@ -973,9 +1140,11 @@
   <div id="feedModal" class="feed-modal">
     <div class="feed-topbar">
       <span id="feedCounter" class="feed-counter">1 / 1</span>
-      <div style="display:flex;gap:6px;align-items:center;">
-        <button id="feedLikeBtn" class="btn btn-secondary btn-sm btn-fav" title="Like">♥</button>
-        <button id="feedDelBtn" class="btn btn-danger btn-sm" title="Delete">✕</button>
+      <div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap;justify-content:flex-end;">
+        <button id="feedShuffleBtn" class="btn btn-secondary btn-sm" title="Shuffle feed">Shuffle</button>
+        <button id="feedAutoBtn" class="btn btn-secondary btn-sm" title="Auto-next">Auto-next: OFF</button>
+        <button id="feedLikeBtn" class="btn btn-secondary btn-sm btn-fav" title="Like">??/button>
+        <button id="feedDelBtn" class="btn btn-danger btn-sm" title="Delete">??/button>
         <button id="muteToggleBtn" class="btn btn-secondary btn-sm">Sound: ON</button>
         <button id="closeFeedBtn" class="btn btn-secondary btn-sm">Close</button>
       </div>
@@ -995,6 +1164,8 @@
       deleteVideo,
       emptyTrash,
       getStorageUsage,
+      saveCreator,
+      listCreators,
     } from "/storage.js";
 
     if ("serviceWorker" in navigator) {
@@ -1016,7 +1187,7 @@
     const isIos = /iphone|ipad|ipod/i.test(navigator.userAgent);
     const isStandalone = window.matchMedia("(display-mode: standalone)").matches || navigator.standalone;
     if (isIos && !isStandalone) {
-      installText.textContent = "On iPhone: Share → Add to Home Screen";
+      installText.textContent = "On iPhone: Share ??Add to Home Screen";
       installBtn.style.display = "none";
       installBanner.classList.add("visible");
     }
@@ -1039,7 +1210,9 @@
         const target = btn.dataset.view;
         navBtns.forEach(b => b.classList.toggle("active", b === btn));
         views.forEach(v => v.classList.toggle("active", v.id === `view-${target}`));
-        if (target === "library") refreshLibrary();
+        if (target === "library") {
+      (async () => { await loadCreatorAvatars(); await migrateLegacyAvatars(await listVideos()); await refreshLibrary(); })();
+    }
       });
     });
 
@@ -1084,13 +1257,33 @@
       reader.readAsText(file);
     }
 
+    function normalizeTikTokUrl(rawUrl) {
+      try {
+        const u = new URL(String(rawUrl || "").trim());
+        if (!/(^|\.)tiktok\.com$/i.test(u.hostname)) return null;
+        u.search = "";
+        u.hash = "";
+        return u.toString().replace(/\/$/, "");
+      } catch {
+        return null;
+      }
+    }
+
     function extractLinks(raw) {
-      const matches = raw.match(/https?:\/\/[^\s"'<>]+tiktok\.com[^\s"'<>]*/gi) || [];
-      return [...new Set(matches.map(u => u.trim()))];
+      const matches = String(raw || "").match(/https?:\/\/[^\s"'<>]+/gi) || [];
+      const seen = new Set();
+      const links = [];
+      for (const match of matches) {
+        const url = normalizeTikTokUrl(match);
+        if (!url || seen.has(url)) continue;
+        seen.add(url);
+        links.push(url);
+      }
+      return links;
     }
 
     function extractVideoIdFromUrl(url) {
-      const m = String(url).match(/\/video\/(\d+)/);
+      const m = String(url).match(/\/(?:video|photo)\/(\d+)/);
       return m ? m[1] : null;
     }
 
@@ -1104,6 +1297,44 @@
       return String(str).replace(/[&<>"']/g, c => ({ "&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;" }[c]));
     }
 
+    const coverUrlCache = new Map();
+
+    function getCoverUrl(item) {
+      if (!item || !item.coverBlob) return "";
+      const cached = coverUrlCache.get(String(item.id));
+      if (cached && cached.blob === item.coverBlob) return cached.url;
+      if (cached) URL.revokeObjectURL(cached.url);
+      const url = URL.createObjectURL(item.coverBlob);
+      coverUrlCache.set(String(item.id), { blob: item.coverBlob, url });
+      return url;
+    }
+
+    function getThumbHtml(item) {
+      const url = getCoverUrl(item);
+      if (url) return `<img class="thumb" src="${url}" alt="" loading="lazy" />`;
+      const letter = escapeHtml((item.author || "T").replace(/^@/, "").charAt(0).toUpperCase() || "T");
+      return `<div class="thumb thumb-fallback">${letter}</div>`;
+    }
+
+    function getItemSize(item) {
+      return (item && item.blob ? item.blob.size : 0) + (item && item.coverBlob ? item.coverBlob.size : 0);
+    }
+
+    function getQualityBadges(item, sizeLabel) {
+      const quality = escapeHtml(item && item.quality ? item.quality : "HD");
+      const parts = [`<span class="q-badge">${quality}${sizeLabel ? " • " + sizeLabel : ""}</span>`];
+      if (item && item.quality === "PHOTO") parts.push(`<span class="q-badge photo-badge">PHOTO</span>`);
+      if (item && item.watermarked) parts.push(`<span class="q-badge wm-badge">WM</span>`);
+      if (item && item.quality === "SD") parts.push(`<span class="q-badge sd-badge">SD</span>`);
+      return parts.join("");
+    }
+
+    function getSdNote(item) {
+      return item && item.quality === "SD"
+        ? `<span class="sd-note">SD quality • lower resolution</span>`
+        : "";
+    }
+
     const startBtn = document.getElementById("startBtn");
     const clearBtn = document.getElementById("clearBtn");
     const resultsEl = document.getElementById("results");
@@ -1112,9 +1343,159 @@
     const progressPct = document.getElementById("progressPct");
     const barFill = document.getElementById("barFill");
 
-    function buildDownloadHref(item) {
-      const bestUrl = item.hdUrl || item.videoUrl;
-      return `/api/download?url=${encodeURIComponent(bestUrl)}&filename=${encodeURIComponent(item.filename)}`;
+    function creatorAvatarFile(author) {
+      const safe = String(author || "creator").replace(/^@/, "").replace(/[^a-z0-9_-]/gi, "_").slice(0, 80) || "creator";
+      return `${safe}.jpg`;
+    }
+
+    function buildDownloadHref(item, filenameOverride) {
+      const bestUrl = item.quality === "PHOTO"
+        ? (item.playUrl || (Array.isArray(item.images) ? item.images[0] : ""))
+        : (item.hdUrl || item.videoUrl);
+      const filename = filenameOverride || item.filename || `${item.id || "tiktok"}.mp4`;
+      return `/api/download?url=${encodeURIComponent(bestUrl)}&filename=${encodeURIComponent(filename)}`;
+    }
+
+    async function fetchCoverBlob(item, signal) {
+      if (!item.cover) return null;
+      try {
+        const res = await fetch(`/api/download?url=${encodeURIComponent(item.cover)}&filename=cover.jpg`, { signal });
+        if (!res.ok) return null;
+        return await res.blob();
+      } catch (err) {
+        if (signal && signal.aborted) throw err;
+        return null;
+      }
+    }
+
+    async function fetchAvatarBlob(avatarUrl, signal) {
+      if (!avatarUrl) return null;
+      try {
+        const res = await fetch(`/api/download?url=${encodeURIComponent(avatarUrl)}&filename=avatar.jpg`, { signal });
+        if (!res.ok) return null;
+        return await res.blob();
+      } catch (err) {
+        if (signal && signal.aborted) throw err;
+        return null;
+      }
+    }
+
+    const BATCH_STATE_KEY = "tikvault_batch_state_v1";
+    const RECENT_LINKS_KEY = "tikvault_recent_links_v1";
+    const RECENT_LINKS_CAP = 500;
+
+    const batchStatus = document.getElementById("batchStatus");
+    const batchDone = document.getElementById("batchDone");
+    const batchTotal = document.getElementById("batchTotal");
+    const batchFailed = document.getElementById("batchFailed");
+    const batchSkipped = document.getElementById("batchSkipped");
+    const batchCancelBtn = document.getElementById("batchCancelBtn");
+    const batchRetryBtn = document.getElementById("batchRetryBtn");
+    const batchResumeBtn = document.getElementById("batchResumeBtn");
+    const reuseRecentBtn = document.getElementById("reuseRecentBtn");
+
+    let currentBatch = null;
+
+    function readJson(key, fallback) {
+      try {
+        const raw = sessionStorage.getItem(key);
+        return raw ? JSON.parse(raw) : fallback;
+      } catch {
+        return fallback;
+      }
+    }
+
+    function writeJson(key, value) {
+      try { sessionStorage.setItem(key, JSON.stringify(value)); } catch {}
+    }
+
+    function readBatchState() {
+      const state = readJson(BATCH_STATE_KEY, null);
+      if (!state || !Array.isArray(state.urls) || state.urls.length === 0) return null;
+      return {
+        urls: state.urls,
+        index: Number(state.index) || 0,
+        failed: Array.isArray(state.failed) ? state.failed : [],
+        skipped: Array.isArray(state.skipped) ? state.skipped : [],
+        done: Number(state.done) || 0,
+      };
+    }
+
+    function persistBatchState(batch) {
+      writeJson(BATCH_STATE_KEY, {
+        urls: batch.urls,
+        index: batch.index,
+        failed: batch.failed,
+        skipped: batch.skipped,
+        done: batch.done,
+        updatedAt: Date.now(),
+      });
+    }
+
+    function clearBatchState() {
+      try { sessionStorage.removeItem(BATCH_STATE_KEY); } catch {}
+    }
+
+    function getRecentLinks() {
+      const list = readJson(RECENT_LINKS_KEY, []);
+      return Array.isArray(list) ? list.filter((u) => typeof u === "string" && u) : [];
+    }
+
+    function rememberRecentLinks(urls) {
+      const merged = [];
+      const seen = new Set();
+      for (const candidate of [...urls, ...getRecentLinks()]) {
+        const normalized = extractLinks(candidate)[0];
+        if (!normalized || seen.has(normalized)) continue;
+        seen.add(normalized);
+        merged.push(normalized);
+        if (merged.length >= RECENT_LINKS_CAP) break;
+      }
+      writeJson(RECENT_LINKS_KEY, merged);
+      updateReuseRecentButton();
+      return merged;
+    }
+
+    function updateReuseRecentButton() {
+      const count = getRecentLinks().length;
+      reuseRecentBtn.textContent = `Reuse recent (${count})`;
+      reuseRecentBtn.style.display = count > 0 ? "" : "none";
+    }
+
+    reuseRecentBtn.addEventListener("click", () => {
+      const links = getRecentLinks();
+      if (links.length === 0) return;
+      const existing = extractLinks(document.getElementById("batchUrls").value);
+      const combined = [...new Set([...existing, ...links])];
+      document.getElementById("batchUrls").value = combined.join("\n");
+    });
+
+    function updateBatchPanel(batch, running = false) {
+      if (!batch) {
+        batchStatus.classList.remove("visible");
+        batchCancelBtn.style.display = "none";
+        batchRetryBtn.style.display = "none";
+        batchResumeBtn.style.display = "none";
+        return;
+      }
+      batchStatus.classList.add("visible");
+      batchDone.textContent = String(batch.done || 0);
+      batchTotal.textContent = String(batch.urls.length);
+      batchFailed.textContent = String(batch.failed.length);
+      batchSkipped.textContent = String(batch.skipped.length);
+      batchCancelBtn.disabled = false;
+      batchCancelBtn.style.display = running ? "" : "none";
+      batchRetryBtn.style.display = !running && batch.failed.length > 0 ? "" : "none";
+      batchResumeBtn.style.display = !running && batch.index < batch.urls.length ? "" : "none";
+    }
+
+    function showStoredBatchPanel() {
+      const stored = readBatchState();
+      if (stored && (stored.index < stored.urls.length || stored.failed.length > 0)) {
+        updateBatchPanel(stored, false);
+      } else {
+        updateBatchPanel(null);
+      }
     }
 
     clearBtn.addEventListener("click", () => {
@@ -1135,6 +1516,8 @@
       resultsEl.innerHTML = "";
       resolvedItems = [];
       progressWrap.classList.remove("visible");
+      clearBatchState();
+      updateBatchPanel(null);
     });
 
     function renderCard(idx, sourceUrl, state) {
@@ -1167,10 +1550,11 @@
           <div class="item-info">
             <div class="item-author">
               <span>${escapeHtml(d.author)}</span>
-              <span class="q-badge">${d.quality}${sizeLabel ? " • " + sizeLabel : ""}</span>
+              ${getQualityBadges(d, sizeLabel)}
             </div>
             <div class="item-title">${escapeHtml(d.title)}</div>
-            <span class="status-pill ok" id="pill-${idx}">${state.savedInApp ? "Saved in App ✓" : "Saving..."}</span>
+            ${getSdNote(d)}
+            <span class="status-pill ok" id="pill-${idx}">${state.savedInApp ? "Saved in App ?? : "Saving..."}</span>
           </div>`;
       } else {
         card.innerHTML = `
@@ -1182,39 +1566,42 @@
       }
     }
 
-    async function saveOneToApp(idx) {
+    async function saveOneToApp(idx, signal) {
       const item = resolvedItems.find(r => r._idx === idx);
       if (!item) return false;
       const pill = document.getElementById(`pill-${idx}`);
       if (pill) pill.textContent = "Saving...";
       try {
-        const res = await fetch(buildDownloadHref(item));
+        const res = await fetch(buildDownloadHref(item), { signal });
         if (!res.ok) throw new Error("Download failed");
         const blob = await res.blob();
         let avatarBlob = null;
-        if (item.avatar) {
-          try {
-            const avRes = await fetch(`/api/download?url=${encodeURIComponent(item.avatar)}&filename=avatar.jpg`);
-            if (avRes.ok) avatarBlob = await avRes.blob();
-          } catch {}
+        if (item.avatar && !creatorAvatars.has(item.author)) {
+          avatarBlob = await fetchAvatarBlob(item.avatar, signal);
         }
+        const coverBlob = item.quality === "PHOTO" ? blob : await fetchCoverBlob(item, signal);
         await saveVideo({
           id: item.id,
           author: item.author,
           nickname: item.nickname || item.author,
           avatar: item.avatar || "",
+          avatarFile: creatorAvatarFile(item.author),
           avatarBlob,
           sourceUrl: item.sourceUrl || "",
           title: item.title,
-          cover: item.cover,
+          cover: item.cover || "",
           quality: item.quality,
+          watermarked: Boolean(item.watermarked),
           filename: item.filename,
           blob,
+          coverBlob,
         });
+        if (avatarBlob) creatorAvatars.set(item.author, avatarBlob);
         if (pill) pill.textContent = "Saved in App ✓";
         await updateLibBadge();
         return true;
-      } catch {
+      } catch (err) {
+        if (signal && signal.aborted) throw err;
         if (pill) {
           pill.className = "status-pill err";
           pill.textContent = "Save failed";
@@ -1236,44 +1623,58 @@
       }
     }
 
-    async function runFetch() {
-      let raw = "";
-      if (activeTab === "single") raw = document.getElementById("singleUrl").value;
-      else if (activeTab === "batch") raw = document.getElementById("batchUrls").value;
-      else raw = uploadedText;
-
-      const links = extractLinks(raw);
-      if (links.length === 0) {
+    async function startBatch(urls, options = {}) {
+      if (!urls.length) {
         alert("No valid TikTok links found.");
         return;
       }
+      if (currentBatch && currentBatch.running) return;
+
+      const links = [...new Set(urls)];
+      const startIndex = Math.max(0, Math.min(Number(options.startIndex) || 0, links.length));
+      const batch = {
+        urls: links,
+        index: startIndex,
+        failed: Array.isArray(options.failed) ? [...options.failed] : [],
+        skipped: Array.isArray(options.skipped) ? [...options.skipped] : [],
+        done: Number(options.done) || 0,
+        running: true,
+        controller: new AbortController(),
+      };
 
       resultsEl.innerHTML = "";
       resolvedItems = [];
+      progressWrap.classList.add("visible");
       startBtn.disabled = true;
       clearBtn.disabled = true;
-      progressWrap.classList.add("visible");
+      rememberRecentLinks(links);
+
+      currentBatch = batch;
+      persistBatchState(batch);
+
+      const updateProgress = (processed) => {
+        const pct = links.length ? Math.round((processed / links.length) * 100) : 0;
+        progressText.textContent = `${processed} / ${links.length} processed`;
+        progressPct.textContent = `${pct}%`;
+        barFill.style.width = `${pct}%`;
+      };
+      updateProgress(startIndex);
+      updateBatchPanel(batch, true);
       await acquireWakeLock();
 
       try {
         const savedIds = await getSavedIdSet();
-
-        let done = 0;
-        const updateProgress = () => {
-          const pct = Math.round((done / links.length) * 100);
-          progressText.textContent = `${done} / ${links.length} processed`;
-          progressPct.textContent = `${pct}%`;
-          barFill.style.width = `${pct}%`;
-        };
-        updateProgress();
-
-        for (let i = 0; i < links.length; i++) {
+        for (let i = startIndex; i < links.length; i++) {
+          if (batch.controller.signal.aborted) break;
           const url = links[i];
           const urlVidId = extractVideoIdFromUrl(url);
           if (urlVidId && savedIds.has(urlVidId)) {
             renderCard(i, url, { status: "skipped" });
-            done++;
-            updateProgress();
+            if (!batch.skipped.includes(url)) batch.skipped.push(url);
+            batch.index = i + 1;
+            persistBatchState(batch);
+            updateProgress(batch.index);
+            updateBatchPanel(batch, true);
             continue;
           }
 
@@ -1283,35 +1684,97 @@
               method: "POST",
               headers: { "Content-Type": "application/json" },
               body: JSON.stringify({ url }),
+              signal: batch.controller.signal,
             });
             const data = await res.json();
+            if (batch.controller.signal.aborted) break;
             if (data.ok) {
+              if (data.quality === "PHOTO" && !/\.jpe?g$/i.test(data.filename || "")) {
+                data.filename = `${data.id || "photo"}.jpg`;
+              }
+              data.sourceUrl = data.sourceUrl || url;
               if (savedIds.has(String(data.id))) {
                 renderCard(i, url, { status: "skipped" });
+                if (!batch.skipped.includes(url)) batch.skipped.push(url);
               } else {
                 data._idx = i;
                 resolvedItems.push(data);
                 renderCard(i, url, { status: "ok", data, savedInApp: false });
-                const ok = await saveOneToApp(i);
-                if (ok) savedIds.add(String(data.id));
+                const ok = await saveOneToApp(i, batch.controller.signal);
+                if (ok) {
+                  savedIds.add(String(data.id));
+                  batch.done += 1;
+                } else {
+                  if (!batch.failed.includes(url)) batch.failed.push(url);
+                  renderCard(i, url, { status: "err", error: "Save failed" });
+                }
               }
             } else {
-              renderCard(i, url, { status: "err", error: data.error });
+              renderCard(i, url, { status: "err", error: data.error || "Resolve failed" });
+              if (!batch.failed.includes(url)) batch.failed.push(url);
             }
-          } catch {
+          } catch (err) {
+            if (batch.controller.signal.aborted || (err && err.name === "AbortError")) break;
             renderCard(i, url, { status: "err", error: "Network error" });
+            if (!batch.failed.includes(url)) batch.failed.push(url);
           }
-          done++;
-          updateProgress();
+          batch.index = i + 1;
+          persistBatchState(batch);
+          updateProgress(batch.index);
+          updateBatchPanel(batch, true);
         }
       } finally {
+        batch.running = false;
+        if (!batch.controller.signal.aborted) batch.index = links.length;
         await releaseWakeLock();
         startBtn.disabled = false;
         clearBtn.disabled = false;
+        if (batch.index >= links.length && batch.failed.length === 0) clearBatchState();
+        else persistBatchState(batch);
+        updateProgress(batch.index);
+        updateBatchPanel(batch, false);
+        if (currentBatch === batch) currentBatch = batch;
       }
     }
 
+    function runFetch() {
+      let raw = "";
+      if (activeTab === "single") raw = document.getElementById("singleUrl").value;
+      else if (activeTab === "batch") raw = document.getElementById("batchUrls").value;
+      else raw = uploadedText;
+      const links = extractLinks(raw);
+      if (links.length === 0) {
+        alert("No valid TikTok links found.");
+        return;
+      }
+      startBatch(links);
+    }
+
     startBtn.addEventListener("click", runFetch);
+
+    batchCancelBtn.addEventListener("click", () => {
+      if (currentBatch && currentBatch.running) {
+        batchCancelBtn.disabled = true;
+        currentBatch.controller.abort();
+      }
+    });
+
+    batchRetryBtn.addEventListener("click", () => {
+      const source = currentBatch && !currentBatch.running ? currentBatch : readBatchState();
+      if (!source || !Array.isArray(source.failed) || source.failed.length === 0) return;
+      startBatch([...new Set(source.failed)], { startIndex: 0, failed: [], skipped: [], done: 0 });
+    });
+
+    batchResumeBtn.addEventListener("click", () => {
+      const stored = readBatchState();
+      if (!stored || stored.index >= stored.urls.length) return;
+      startBatch(stored.urls, {
+        startIndex: stored.index,
+        failed: stored.failed,
+        skipped: stored.skipped,
+        done: stored.done,
+      });
+    });
 
     // Saved Library, Search, Favorites, Folders & Vertical Feed Player
     const libCount = document.getElementById("libCount");
@@ -1326,11 +1789,22 @@
     const favFilterBtn = document.getElementById("favFilterBtn");
     const trashFilterBtn = document.getElementById("trashFilterBtn");
     const trashCount = document.getElementById("trashCount");
+    const sortSelect = document.getElementById("sortSelect");
+    const gridToggleBtn = document.getElementById("gridToggleBtn");
+    const selectBtn = document.getElementById("selectBtn");
+    const bulkBar = document.getElementById("bulkBar");
+    const bulkCount = document.getElementById("bulkCount");
+    const bulkSelectAllBtn = document.getElementById("bulkSelectAllBtn");
+    const bulkFavBtn = document.getElementById("bulkFavBtn");
+    const bulkTrashBtn = document.getElementById("bulkTrashBtn");
+    const bulkExportBtn = document.getElementById("bulkExportBtn");
     const feedModal = document.getElementById("feedModal");
     const feedScroll = document.getElementById("feedScroll");
     const feedCounter = document.getElementById("feedCounter");
     const feedLikeBtn = document.getElementById("feedLikeBtn");
     const feedDelBtn = document.getElementById("feedDelBtn");
+    const feedShuffleBtn = document.getElementById("feedShuffleBtn");
+    const feedAutoBtn = document.getElementById("feedAutoBtn");
     const muteToggleBtn = document.getElementById("muteToggleBtn");
     const closeFeedBtn = document.getElementById("closeFeedBtn");
     const profileModal = document.getElementById("profileModal");
@@ -1349,11 +1823,50 @@
 
     let activeProfileUrl = null;
     let activeProfileAuthor = "";
+    let creatorAvatars = new Map();
+    const creatorAvatarUrls = new Map();
+
+    async function loadCreatorAvatars() {
+      try {
+        const creators = await listCreators();
+        const next = new Map();
+        for (const creator of creators) {
+          if (creator.author && creator.avatarBlob) next.set(creator.author, creator.avatarBlob);
+        }
+        creatorAvatars = next;
+      } catch {}
+    }
+
+    async function migrateLegacyAvatars(items) {
+      const byAuthor = new Map();
+      for (const item of items) {
+        if (item.author && item.avatarBlob && !creatorAvatars.has(item.author)) {
+          byAuthor.set(item.author, item);
+        }
+      }
+      for (const [author, item] of byAuthor) {
+        try {
+          await saveCreator({
+            author,
+            avatar: item.avatar || "",
+            nickname: item.nickname || author,
+            avatarFile: item.avatarFile || creatorAvatarFile(author),
+            avatarBlob: item.avatarBlob,
+          });
+          creatorAvatars.set(author, item.avatarBlob);
+        } catch {}
+      }
+    }
 
     function getAvatarHtml(item, large = false) {
       const cls = large ? "lg" : "";
-      if (item.avatarBlob) {
-        const url = URL.createObjectURL(item.avatarBlob);
+      const blob = creatorAvatars.get(item.author) || item.avatarBlob;
+      if (blob) {
+        let url = creatorAvatarUrls.get(item.author);
+        if (!url) {
+          url = URL.createObjectURL(blob);
+          creatorAvatarUrls.set(item.author, url);
+        }
         return `<img class="avatar-img ${cls}" src="${url}" alt="" />`;
       }
       const letter = escapeHtml((item.author || "T").replace(/^@/, "").charAt(0).toUpperCase() || "T");
@@ -1362,6 +1875,7 @@
 
     async function backfillAvatar(item) {
       try {
+        if (creatorAvatars.has(item.author)) return creatorAvatars.get(item.author);
         let avatarUrl = item.avatar || "";
         let nickname = item.nickname || item.author || "";
         if (!avatarUrl && item.author && item.id) {
@@ -1378,13 +1892,19 @@
           }
         }
         if (!avatarUrl) return null;
-        const avRes = await fetch(`/api/download?url=${encodeURIComponent(avatarUrl)}&filename=avatar.jpg`);
-        if (!avRes.ok) return null;
-        const avatarBlob = await avRes.blob();
+        const avatarBlob = await fetchAvatarBlob(avatarUrl);
+        if (!avatarBlob) return null;
+        await saveCreator({
+          author: item.author,
+          avatar: avatarUrl,
+          nickname,
+          avatarFile: item.avatarFile || creatorAvatarFile(item.author),
+          avatarBlob,
+        });
+        creatorAvatars.set(item.author, avatarBlob);
         item.avatar = avatarUrl;
         item.nickname = nickname;
-        item.avatarBlob = avatarBlob;
-        await updateVideoMeta(item.id, { avatar: avatarUrl, nickname, avatarBlob });
+        await updateVideoMeta(item.id, { avatar: avatarUrl, nickname });
         return avatarBlob;
       } catch {
         return null;
@@ -1404,8 +1924,9 @@
         profilePicHint.style.display = "block";
       };
 
-      if (item.avatarBlob) {
-        showAvatarBlob(item.avatarBlob);
+      const avatarBlob = creatorAvatars.get(item.author) || item.avatarBlob;
+      if (avatarBlob) {
+        showAvatarBlob(avatarBlob);
       } else {
         const letter = escapeHtml((item.author || "T").replace(/^@/, "").charAt(0).toUpperCase() || "T");
         profilePicWrap.innerHTML = `<div class="profile-pic-fallback">${letter}</div>`;
@@ -1418,7 +1939,7 @@
       profileCount.textContent = `${count} saved video${count === 1 ? "" : "s"} offline`;
       profileModal.classList.add("open");
 
-      if (!item.avatarBlob && navigator.onLine) {
+      if (!avatarBlob && navigator.onLine) {
         const blob = await backfillAvatar(item);
         if (blob && profileModal.classList.contains("open") && activeProfileAuthor === item.author) {
           showAvatarBlob(blob);
@@ -1481,39 +2002,80 @@
     let filteredItems = [];
     let favOnly = false;
     let trashMode = false;
+    let gridMode = false;
+    let bulkMode = false;
+    const selectedIds = new Set();
     let feedObserver = null;
     let isMuted = false;
+    let autoNext = false;
     let activeFeedIdx = 0;
     const activeBlobUrls = new Map();
 
+    function saveVideoPosition(item, pos) {
+      if (!item || !item.id || !Number.isFinite(pos)) return;
+      item.lastPosition = pos;
+      updateVideoMeta(item.id, { lastPosition: pos }).catch(() => {});
+    }
+
     function releaseBlobUrl(idx) {
+      const slide = feedScroll.querySelector(`.feed-slide[data-idx="${idx}"]`);
       const url = activeBlobUrls.get(idx);
       if (url) {
         URL.revokeObjectURL(url);
         activeBlobUrls.delete(idx);
       }
-      const video = feedScroll.querySelector(`.feed-slide[data-idx="${idx}"] video`);
+      if (!slide) return;
+      const video = slide.querySelector("video");
       if (video && video.src) {
         video.pause();
         video.removeAttribute("src");
         video.load();
       }
+      const photo = slide.querySelector(".feed-photo");
+      if (photo && photo.getAttribute("src")) photo.removeAttribute("src");
     }
 
-    function ensureSlideVideo(idx) {
+    function ensureSlideMedia(idx) {
       const item = filteredItems[idx];
-      const video = feedScroll.querySelector(`.feed-slide[data-idx="${idx}"] video`);
-      if (!item || !video) return null;
+      const slide = feedScroll.querySelector(`.feed-slide[data-idx="${idx}"]`);
+      if (!item || !slide) return null;
       if (!activeBlobUrls.has(idx)) {
         activeBlobUrls.set(idx, URL.createObjectURL(item.blob));
       }
       const url = activeBlobUrls.get(idx);
-      if (video.getAttribute("src") !== url) video.src = url;
-      video.muted = isMuted;
-      return video;
+      const video = slide.querySelector("video");
+      if (video) {
+        if (video.getAttribute("src") !== url) video.src = url;
+        video.muted = isMuted;
+        video.loop = !autoNext;
+        if (video.dataset.resumeApplied !== "1") {
+          const applyResume = () => {
+            if (video.dataset.resumeApplied === "1") return;
+            video.dataset.resumeApplied = "1";
+            const pos = Number(item.lastPosition || 0);
+            if (Number.isFinite(pos) && pos > 0 && Number.isFinite(video.duration) && pos < video.duration - 1) {
+              try { video.currentTime = pos; } catch {}
+            }
+          };
+          if (video.readyState >= 1) applyResume();
+          else video.addEventListener("loadedmetadata", applyResume, { once: true });
+        }
+        return video;
+      }
+      const photo = slide.querySelector(".feed-photo");
+      if (photo) {
+        if (photo.getAttribute("src") !== url) photo.src = url;
+        return photo;
+      }
+      return null;
     }
 
     function syncSlideWindow(centerIdx) {
+      const prevItem = filteredItems[activeFeedIdx];
+      const prevVideo = feedScroll.querySelector(`.feed-slide[data-idx="${activeFeedIdx}"] video`);
+      if (prevItem && prevVideo && prevVideo.currentTime > 0) {
+        saveVideoPosition(prevItem, prevVideo.currentTime);
+      }
       activeFeedIdx = centerIdx;
       feedCounter.textContent = `${centerIdx + 1} / ${filteredItems.length}`;
       const currentItem = filteredItems[centerIdx];
@@ -1524,7 +2086,7 @@
       }
       for (let offset = -3; offset <= 3; offset++) {
         const neighbor = centerIdx + offset;
-        if (neighbor >= 0 && neighbor < filteredItems.length) ensureSlideVideo(neighbor);
+        if (neighbor >= 0 && neighbor < filteredItems.length) ensureSlideMedia(neighbor);
       }
       feedScroll.querySelectorAll(".feed-slide video").forEach((v) => {
         const idx = Number(v.closest(".feed-slide").dataset.idx);
@@ -1547,7 +2109,7 @@
     function spawnHeartPop(slide, x, y) {
       const heart = document.createElement("div");
       heart.className = "feed-heart-pop";
-      heart.textContent = "♥";
+      heart.textContent = "??;
       heart.style.left = `${x}px`;
       heart.style.top = `${y}px`;
       slide.appendChild(heart);
@@ -1565,9 +2127,10 @@
         const slide = document.createElement("div");
         slide.className = "feed-slide";
         slide.dataset.idx = String(idx);
+        const isPhoto = item.quality === "PHOTO";
         slide.innerHTML = `
-          <video playsinline loop preload="auto"></video>
-          <div class="feed-pause-badge">Paused</div>
+          ${isPhoto ? `<img class="feed-photo" alt="" />` : `<video playsinline preload="auto"></video>`}
+          <div class="feed-pause-badge">${isPhoto ? "Tap to close" : "Paused"}</div>
           <div class="feed-overlay">
             <div class="feed-meta">
               <div class="feed-author">
@@ -1575,80 +2138,119 @@
                   ${getAvatarHtml(item, true)}
                   <span>${escapeHtml(item.author)}</span>
                 </button>
-                <span class="q-badge">${escapeHtml(item.quality || "HD")}</span>
+                ${getQualityBadges(item)}
+                <button class="feed-info-btn" data-feed-info="${idx}" aria-label="Show caption">i</button>
               </div>
-              <div class="feed-caption">${escapeHtml(item.title)}</div>
+              <div class="feed-caption" id="feed-caption-${idx}">${escapeHtml(item.title || "")}${getSdNote(item) ? "\n" : ""}${item.quality === "SD" ? "SD quality • lower resolution" : ""}</div>
             </div>
           </div>
-          <div class="feed-seek-wrap">
-            <input class="feed-seek" type="range" min="0" max="1000" value="0" />
-          </div>`;
+          ${isPhoto ? "" : `<div class="feed-seek-wrap"><input class="feed-seek" type="range" min="0" max="1000" value="0" /></div>`}`;
 
         const video = slide.querySelector("video");
-        const badge = slide.querySelector(".feed-pause-badge");
-        const seekBar = slide.querySelector(".feed-seek");
-        let isSeeking = false;
+        if (!video) {
+          const photo = slide.querySelector(".feed-photo");
+          if (photo) photo.addEventListener("click", () => closeFeed());
+        } else {
+          video.loop = !autoNext;
+          const badge = slide.querySelector(".feed-pause-badge");
+          const seekBar = slide.querySelector(".feed-seek");
+          let isSeeking = false;
+          let lastPositionSave = 0;
 
-        video.addEventListener("timeupdate", () => {
-          if (isSeeking || !video.duration) return;
-          const pct = (video.currentTime / video.duration) * 100;
-          seekBar.value = String(Math.round(pct * 10));
-          seekBar.style.setProperty("--seek-pct", `${pct.toFixed(1)}%`);
-        });
-
-        ["pointerdown", "touchstart", "click"].forEach((evt) => {
-          seekBar.addEventListener(evt, (e) => e.stopPropagation(), { passive: true });
-        });
-        seekBar.addEventListener("input", (e) => {
-          e.stopPropagation();
-          isSeeking = true;
-          const pct = Number(seekBar.value) / 10;
-          seekBar.style.setProperty("--seek-pct", `${pct.toFixed(1)}%`);
-          if (video.duration) {
-            video.currentTime = (pct / 100) * video.duration;
-          }
-        });
-        seekBar.addEventListener("change", (e) => {
-          e.stopPropagation();
-          isSeeking = false;
-        });
-
-        let lastTapTime = 0;
-        let singleTapTimer = null;
-
-        video.addEventListener("click", async (e) => {
-          const now = Date.now();
-          const rect = slide.getBoundingClientRect();
-          const x = e.clientX - rect.left;
-          const y = e.clientY - rect.top;
-
-          if (now - lastTapTime < 260) {
-            clearTimeout(singleTapTimer);
-            lastTapTime = 0;
-            spawnHeartPop(slide, x, y);
-            if (!item.favorite) {
-              item.favorite = true;
-              await updateVideoMeta(item.id, { favorite: true });
-              if (activeFeedIdx === idx) feedLikeBtn.classList.add("active");
+          video.addEventListener("timeupdate", () => {
+            if (isSeeking || !video.duration) return;
+            const pct = (video.currentTime / video.duration) * 100;
+            if (seekBar) {
+              seekBar.value = String(Math.round(pct * 10));
+              seekBar.style.setProperty("--seek-pct", `${pct.toFixed(1)}%`);
             }
-          } else {
-            lastTapTime = now;
-            singleTapTimer = setTimeout(() => {
-              if (video.paused) {
-                video.play().catch(() => {});
-                badge.classList.remove("visible");
-              } else {
-                video.pause();
-                badge.classList.add("visible");
+            const now = Date.now();
+            if (now - lastPositionSave > 3000) {
+              lastPositionSave = now;
+              saveVideoPosition(item, video.currentTime);
+            }
+          });
+
+          video.addEventListener("pause", () => {
+            if (video.currentTime > 0) saveVideoPosition(item, video.currentTime);
+          });
+
+          video.addEventListener("ended", () => {
+            saveVideoPosition(item, 0);
+            if (!autoNext || idx !== activeFeedIdx) return;
+            const next = idx + 1;
+            if (next < filteredItems.length) {
+              const nextSlide = feedScroll.querySelector(`.feed-slide[data-idx="${next}"]`);
+              if (nextSlide) nextSlide.scrollIntoView({ behavior: "smooth" });
+            }
+          });
+
+          if (seekBar) {
+            ["pointerdown", "touchstart", "click"].forEach((evt) => {
+              seekBar.addEventListener(evt, (e) => e.stopPropagation(), { passive: true });
+            });
+            seekBar.addEventListener("input", (e) => {
+              e.stopPropagation();
+              isSeeking = true;
+              const pct = Number(seekBar.value) / 10;
+              seekBar.style.setProperty("--seek-pct", `${pct.toFixed(1)}%`);
+              if (video.duration) {
+                video.currentTime = (pct / 100) * video.duration;
               }
-            }, 220);
+            });
+            seekBar.addEventListener("change", (e) => {
+              e.stopPropagation();
+              isSeeking = false;
+            });
           }
-        });
+
+          let lastTapTime = 0;
+          let singleTapTimer = null;
+
+          video.addEventListener("click", async (e) => {
+            const now = Date.now();
+            const rect = slide.getBoundingClientRect();
+            const x = e.clientX - rect.left;
+            const y = e.clientY - rect.top;
+
+            if (now - lastTapTime < 260) {
+              clearTimeout(singleTapTimer);
+              lastTapTime = 0;
+              spawnHeartPop(slide, x, y);
+              if (!item.favorite) {
+                item.favorite = true;
+                await updateVideoMeta(item.id, { favorite: true });
+                if (activeFeedIdx === idx) feedLikeBtn.classList.add("active");
+              }
+            } else {
+              lastTapTime = now;
+              singleTapTimer = setTimeout(() => {
+                if (video.paused) {
+                  video.play().catch(() => {});
+                  badge.classList.remove("visible");
+                } else {
+                  video.pause();
+                  badge.classList.add("visible");
+                }
+              }, 220);
+            }
+          });
+        }
 
         slide.querySelector(`[data-feed-profile="${idx}"]`).addEventListener("click", (e) => {
           e.stopPropagation();
           openProfilePopup(item);
         });
+
+        const infoBtn = slide.querySelector(`[data-feed-info="${idx}"]`);
+        if (infoBtn) {
+          infoBtn.addEventListener("click", (e) => {
+            e.preventDefault();
+            e.stopPropagation();
+            const cap = slide.querySelector(`#feed-caption-${idx}`);
+            if (cap) cap.classList.toggle("show");
+          });
+        }
 
         const feedAvatarImg = slide.querySelector(`[data-feed-profile="${idx}"] .avatar-img`);
         if (feedAvatarImg) {
@@ -1722,8 +2324,74 @@
       if (currentVideo) currentVideo.muted = isMuted;
     });
 
+    feedShuffleBtn.addEventListener("click", () => {
+      if (filteredItems.length < 2) return;
+      for (let i = filteredItems.length - 1; i > 0; i--) {
+        const j = Math.floor(Math.random() * (i + 1));
+        [filteredItems[i], filteredItems[j]] = [filteredItems[j], filteredItems[i]];
+      }
+      openFeed(0);
+    });
+
+    feedAutoBtn.addEventListener("click", () => {
+      autoNext = !autoNext;
+      feedAutoBtn.textContent = `Auto-next: ${autoNext ? "ON" : "OFF"}`;
+      feedAutoBtn.classList.toggle("active", autoNext);
+      feedScroll.querySelectorAll("video").forEach((v) => { v.loop = !autoNext; });
+    });
+
     closeFeedBtn.addEventListener("click", closeFeed);
     watchFeedBtn.addEventListener("click", () => openFeed(0));
+    gridToggleBtn.addEventListener("click", () => {
+      gridMode = !gridMode;
+      gridToggleBtn.textContent = gridMode ? "List" : "Grid";
+      gridToggleBtn.classList.toggle("active", gridMode);
+      renderLibraryList();
+    });
+    selectBtn.addEventListener("click", () => {
+      if (trashMode) return;
+      bulkMode = !bulkMode;
+      if (!bulkMode) selectedIds.clear();
+      updateBulkBar();
+      renderLibraryList();
+    });
+    sortSelect.addEventListener("change", () => applyLibraryFilters());
+    bulkSelectAllBtn.addEventListener("click", () => {
+      const allSelected = filteredItems.length > 0 && filteredItems.every((item) => selectedIds.has(String(item.id)));
+      if (allSelected) selectedIds.clear();
+      else filteredItems.forEach((item) => selectedIds.add(String(item.id)));
+      updateBulkBar();
+      renderLibraryList();
+    });
+    bulkFavBtn.addEventListener("click", async () => {
+      const ids = [...selectedIds];
+      if (ids.length === 0) return;
+      for (const id of ids) await updateVideoMeta(id, { favorite: true });
+      await refreshLibrary();
+    });
+    bulkTrashBtn.addEventListener("click", async () => {
+      const ids = [...selectedIds];
+      if (ids.length === 0) return;
+      if (!confirm(`Move ${ids.length} selected video(s) to Trash?`)) return;
+      for (const id of ids) await softDeleteVideo(id);
+      selectedIds.clear();
+      bulkMode = false;
+      await refreshLibrary();
+    });
+    bulkExportBtn.addEventListener("click", async () => {
+      const ids = new Set([...selectedIds]);
+      const items = filteredItems.filter((item) => ids.has(String(item.id)));
+      if (items.length === 0) return;
+      const text = items.map((item) => item.sourceUrl || `https://www.tiktok.com/${item.author}/video/${item.id}`).join("\n");
+      const blob = new Blob([text + "\n"], { type: "text/plain;charset=utf-8" });
+      const a = document.createElement("a");
+      a.href = URL.createObjectURL(blob);
+      a.download = `tikvault_links_${items.length}.txt`;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      URL.revokeObjectURL(a.href);
+    });
 
     async function updateLibBadge() {
       const everything = await listVideos();
@@ -1734,9 +2402,47 @@
       return allLibraryItems;
     }
 
+    function sortLibraryItems(list) {
+      const mode = sortSelect.value;
+      if (mode === "oldest") {
+        list.sort((a, b) => (a.savedAt || 0) - (b.savedAt || 0));
+      } else if (mode === "author") {
+        list.sort((a, b) => String(a.author || "").localeCompare(String(b.author || "")));
+      } else if (mode === "largest") {
+        list.sort((a, b) => getItemSize(b) - getItemSize(a));
+      } else {
+        list.sort((a, b) => (b.savedAt || 0) - (a.savedAt || 0));
+      }
+      return list;
+    }
+
+    function updateBulkBar() {
+      bulkBar.classList.toggle("visible", bulkMode && !trashMode);
+      bulkCount.textContent = `${selectedIds.size} selected`;
+      selectBtn.textContent = bulkMode ? "Cancel" : "Select";
+      selectBtn.classList.toggle("active", bulkMode);
+      const allSelected = filteredItems.length > 0 &&
+        filteredItems.every((item) => selectedIds.has(String(item.id)));
+      bulkSelectAllBtn.textContent = allSelected ? "Clear selection" : "Select all";
+    }
+
+    function toggleSelection(item, force, card) {
+      const id = String(item.id);
+      const on = typeof force === "boolean" ? force : !selectedIds.has(id);
+      if (on) selectedIds.add(id);
+      else selectedIds.delete(id);
+      const target = card || libraryList.querySelector(`.item[data-id="${CSS.escape(id)}"]`);
+      if (target) {
+        target.classList.toggle("selected", on);
+        const cb = target.querySelector("[data-select]");
+        if (cb) cb.checked = on;
+      }
+      updateBulkBar();
+    }
+
     function applyLibraryFilters() {
       const q = searchInput.value.trim().toLowerCase();
-      const sourceList = trashMode ? trashItems : allLibraryItems;
+      const sourceList = sortLibraryItems([...(trashMode ? trashItems : allLibraryItems)]);
       filteredItems = sourceList.filter((item) => {
         if (!trashMode && favOnly && !item.favorite) return false;
         if (q) {
@@ -1745,8 +2451,16 @@
         }
         return true;
       });
+      if (trashMode && bulkMode) {
+        bulkMode = false;
+        selectedIds.clear();
+      }
+      for (const id of [...selectedIds]) {
+        if (!sourceList.some((item) => String(item.id) === id)) selectedIds.delete(id);
+      }
       watchFeedBtn.disabled = trashMode || filteredItems.length === 0;
       clearLibBtn.textContent = trashMode ? "Empty Trash" : "Clear";
+      updateBulkBar();
       renderLibraryList();
     }
 
@@ -1758,16 +2472,23 @@
 
     function renderLibraryList() {
       libraryList.innerHTML = "";
+      libraryList.classList.toggle("grid", gridMode);
       if (filteredItems.length === 0) {
         libraryList.innerHTML = `<div class="card" style="text-align:center;color:var(--muted);font-size:12.5px;">${trashMode ? "Trash is empty." : "No matching videos found."}</div>`;
+        updateBulkBar();
         return;
       }
       filteredItems.forEach((item, idx) => {
         const card = document.createElement("div");
-        card.className = "item";
+        const isSelected = selectedIds.has(String(item.id));
+        card.className = `item${isSelected ? " selected" : ""}`;
+        card.dataset.id = String(item.id);
+        const checkbox = bulkMode && !trashMode
+          ? `<input type="checkbox" class="select-check" data-select ${isSelected ? "checked" : ""} aria-label="Select ${escapeHtml(item.author || "video")}" />`
+          : "";
         if (trashMode) {
           card.innerHTML = `
-            ${item.cover ? `<img class="thumb" src="${item.cover}" alt="" loading="lazy" />` : ""}
+            ${getThumbHtml(item)}
             <div class="item-info">
               <div class="item-author">
                 <button class="avatar-btn" data-card-profile>
@@ -1775,8 +2496,10 @@
                   <span>${escapeHtml(item.author)}</span>
                 </button>
                 <span class="q-badge">${daysLeftLabel(item.deletedAt)}</span>
+                ${getQualityBadges(item)}
               </div>
               <div class="item-title">${escapeHtml(item.title)}</div>
+              ${getSdNote(item)}
             </div>
             <div class="item-actions">
               <button class="btn btn-cyan btn-sm" data-restore>Restore</button>
@@ -1802,22 +2525,24 @@
           });
         } else {
           card.innerHTML = `
-            ${item.cover ? `<img class="thumb" src="${item.cover}" alt="" loading="lazy" />` : ""}
+            ${checkbox}
+            ${getThumbHtml(item)}
             <div class="item-info">
               <div class="item-author">
                 <button class="avatar-btn" data-card-profile>
                   ${getAvatarHtml(item, false)}
                   <span>${escapeHtml(item.author)}</span>
                 </button>
-                <span class="q-badge">${escapeHtml(item.quality || "HD")} • ${formatBytes(item.blob ? item.blob.size : 0)}</span>
+                ${getQualityBadges(item, formatBytes(item.blob ? item.blob.size : 0))}
               </div>
               <div class="item-title">${escapeHtml(item.title)}</div>
+              ${getSdNote(item)}
             </div>
             <div class="item-actions">
-              <button class="btn btn-cyan btn-sm" data-play>Play</button>
+              <button class="btn btn-cyan btn-sm" data-play>${item.quality === "PHOTO" ? "View" : "Play"}</button>
               <div class="item-actions-row">
-                <button class="btn btn-secondary btn-sm btn-fav ${item.favorite ? "active" : ""}" data-fav title="Favorite">♥</button>
-                <button class="btn btn-danger btn-sm" data-del title="Move to Trash">✕</button>
+                <button class="btn btn-secondary btn-sm btn-fav ${item.favorite ? "active" : ""}" data-fav title="Favorite">??/button>
+                <button class="btn btn-danger btn-sm" data-del title="Move to Trash">??/button>
               </div>
             </div>`;
           card.querySelector("[data-card-profile]").addEventListener("click", () => openProfilePopup(item));
@@ -1839,16 +2564,25 @@
             await softDeleteVideo(item.id);
             await refreshLibrary();
           });
+          if (bulkMode) {
+            const cb = card.querySelector("[data-select]");
+            if (cb) cb.addEventListener("change", () => toggleSelection(item, cb.checked, card));
+            card.addEventListener("click", (e) => {
+              if (e.target.closest("button, input, a")) return;
+              toggleSelection(item, !selectedIds.has(String(item.id)), card);
+            });
+          }
         }
         libraryList.appendChild(card);
       });
+      updateBulkBar();
     }
 
     let avatarSyncRunning = false;
 
     async function backfillAllMissingAvatars() {
       if (avatarSyncRunning || !navigator.onLine) return;
-      const missing = allLibraryItems.filter((it) => !it.avatarBlob && it.author && it.id);
+      const missing = allLibraryItems.filter((it) => it.author && it.id && !creatorAvatars.has(it.author));
       if (missing.length === 0) return;
 
       avatarSyncRunning = true;
@@ -1871,11 +2605,9 @@
           for (const extra of items.slice(1)) {
             extra.avatar = sample.avatar;
             extra.nickname = sample.nickname;
-            extra.avatarBlob = blob;
             await updateVideoMeta(extra.id, {
               avatar: sample.avatar,
               nickname: sample.nickname,
-              avatarBlob: blob,
             });
           }
           renderLibraryList();
@@ -1885,7 +2617,7 @@
       avatarSyncRunning = false;
       const { quota } = await getStorageUsage();
       const totalBlobBytes = allLibraryItems.reduce((sum, it) => sum + (it.blob ? it.blob.size : 0), 0);
-      storageInfo.textContent = `${allLibraryItems.length} video(s) • ${formatBytes(totalBlobBytes) || "0 KB"} used` +
+      storageInfo.textContent = `${allLibraryItems.length} video(s) ??${formatBytes(totalBlobBytes) || "0 KB"} used` +
         (quota ? ` (${formatBytes(quota)} quota)` : "");
     }
 
@@ -1893,7 +2625,7 @@
       const items = await updateLibBadge();
       const { quota } = await getStorageUsage();
       const totalBlobBytes = items.reduce((sum, it) => sum + (it.blob ? it.blob.size : 0), 0);
-      storageInfo.textContent = `${items.length} video(s) • ${formatBytes(totalBlobBytes) || "0 KB"} used` +
+      storageInfo.textContent = `${items.length} video(s) ??${formatBytes(totalBlobBytes) || "0 KB"} used` +
         (quota ? ` (${formatBytes(quota)} quota)` : "");
 
       applyLibraryFilters();
@@ -1933,26 +2665,38 @@
       try {
         const zip = new JSZip();
         const manifest = [];
+        const creators = await listCreators();
+        const creatorByAuthor = new Map((creators || []).map((c) => [c.author, c]));
+        const writtenAvatars = new Set();
         for (let i = 0; i < allLibraryItems.length; i++) {
           const it = allLibraryItems[i];
           backupBtn.textContent = `Packing ${i + 1}/${allLibraryItems.length}...`;
           const vName = it.filename || `${it.id}.mp4`;
           zip.file(`videos/${vName}`, it.blob);
-          let avatarFile = null;
-          if (it.avatarBlob) {
-            avatarFile = `${it.id}.jpg`;
-            zip.file(`avatars/${avatarFile}`, it.avatarBlob);
+          const creator = creatorByAuthor.get(it.author);
+          let avatarFile = (creator && creator.avatarFile) || it.avatarFile || null;
+          const avatarBlob = (creator && creator.avatarBlob) || it.avatarBlob || null;
+          if (avatarBlob) {
+            avatarFile = avatarFile || creatorAvatarFile(it.author);
+            if (!writtenAvatars.has(avatarFile)) {
+              zip.file(`avatars/${avatarFile}`, avatarBlob);
+              writtenAvatars.add(avatarFile);
+            }
+          } else {
+            avatarFile = null;
           }
           manifest.push({
             id: it.id,
             author: it.author,
             nickname: it.nickname || it.author,
             avatar: it.avatar || "",
+            avatarUrl: it.avatarUrl || it.avatar || "",
             avatarFile,
             sourceUrl: it.sourceUrl || "",
             title: it.title,
             cover: it.cover || "",
             quality: it.quality || "HD",
+            watermarked: Boolean(it.watermarked),
             favorite: Boolean(it.favorite),
             savedAt: it.savedAt || Date.now(),
             filename: vName,
@@ -2008,8 +2752,13 @@
           if (meta.avatarFile && zip.file(`avatars/${meta.avatarFile}`)) {
             avatarBlob = await zip.file(`avatars/${meta.avatarFile}`).async("blob");
           }
+          const resolvedAvatarFile = meta.avatarFile || (avatarBlob ? creatorAvatarFile(meta.author) : "");
           await saveVideo({
             ...meta,
+            cover: meta.cover || "",
+            avatar: meta.avatar || meta.avatarUrl || "",
+            avatarFile: resolvedAvatarFile,
+            watermarked: Boolean(meta.watermarked),
             blob,
             avatarBlob,
             deletedAt: null,
@@ -2044,7 +2793,16 @@
     const sharedRaw = [params.get("url"), params.get("text"), params.get("title")].filter(Boolean).join(" ");
     const sharedLinks = extractLinks(sharedRaw);
     if (sharedLinks.length > 0) {
+      const existingBatch = extractLinks(document.getElementById("batchUrls").value);
+      const combinedBatch = [...new Set([...existingBatch, ...sharedLinks])];
       document.getElementById("singleUrl").value = sharedLinks[0];
+      document.getElementById("batchUrls").value = combinedBatch.join("\n");
+      rememberRecentLinks(sharedLinks);
+      if (sharedLinks.length > 1) {
+        document.querySelector('[data-tab="batch"]').click();
+      } else {
+        document.querySelector('[data-tab="single"]').click();
+      }
       window.history.replaceState({}, "", "/");
       runFetch();
     }
@@ -2053,3 +2811,12 @@
   </script>
 </body>
 </html>
+
+
+
+
+
+
+
+
+

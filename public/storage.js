@@ -1,6 +1,7 @@
 const DB_NAME = "tiktok_vault";
-const DB_VERSION = 1;
+const DB_VERSION = 2;
 const STORE_NAME = "videos";
+const CREATORS_STORE = "creators";
 const SEVEN_DAYS_MS = 7 * 24 * 60 * 60 * 1000;
 
 function openDB() {
@@ -11,6 +12,10 @@ function openDB() {
       if (!db.objectStoreNames.contains(STORE_NAME)) {
         const store = db.createObjectStore(STORE_NAME, { keyPath: "id" });
         store.createIndex("savedAt", "savedAt", { unique: false });
+      }
+      // One avatar blob per creator (keyed by @author) instead of on every video.
+      if (!db.objectStoreNames.contains(CREATORS_STORE)) {
+        db.createObjectStore(CREATORS_STORE, { keyPath: "author" });
       }
     };
     req.onsuccess = () => resolve(req.result);
@@ -44,16 +49,98 @@ export async function getStorageUsage() {
 export async function saveVideo(record) {
   await requestPersistentStorage();
   const db = await openDB();
+  // New records keep avatarFile metadata only; the blob lives in the creators store.
+  const { avatarBlob, ...video } = record || {};
+  const author = video.author || "";
+  const hasCreatorAvatar = Boolean(avatarBlob && author);
   return new Promise((resolve, reject) => {
-    const tx = db.transaction(STORE_NAME, "readwrite");
+    const tx = db.transaction(
+      hasCreatorAvatar ? [STORE_NAME, CREATORS_STORE] : [STORE_NAME],
+      "readwrite"
+    );
     tx.objectStore(STORE_NAME).put({
       favorite: false,
       deletedAt: null,
-      ...record,
-      savedAt: record.savedAt || Date.now(),
+      ...video,
+      savedAt: video.savedAt || Date.now(),
     });
+    if (hasCreatorAvatar) {
+      const creators = tx.objectStore(CREATORS_STORE);
+      const getReq = creators.get(author);
+      getReq.onsuccess = () => {
+        const existing = getReq.result;
+        if (!existing) {
+          creators.put({
+            author,
+            avatar: video.avatar || "",
+            nickname: video.nickname || author,
+            avatarFile: video.avatarFile || "",
+            avatarBlob,
+            updatedAt: Date.now(),
+          });
+        } else {
+          // Write the creator avatar only once; refresh lightweight metadata.
+          creators.put({
+            ...existing,
+            avatar: video.avatar || existing.avatar || "",
+            nickname: video.nickname || existing.nickname || author,
+            avatarFile: existing.avatarFile || video.avatarFile || "",
+          });
+        }
+      };
+    }
     tx.oncomplete = () => resolve(true);
     tx.onerror = () => reject(tx.error);
+  });
+}
+
+export async function saveCreator(record) {
+  if (!record || !record.author) return false;
+  await requestPersistentStorage();
+  const db = await openDB();
+  return new Promise((resolve, reject) => {
+    const tx = db.transaction(CREATORS_STORE, "readwrite");
+    const store = tx.objectStore(CREATORS_STORE);
+    const getReq = store.get(record.author);
+    getReq.onsuccess = () => {
+      const existing = getReq.result;
+      if (existing && existing.avatarBlob && !record.avatarBlob) {
+        store.put({ ...existing, ...record, avatarBlob: existing.avatarBlob });
+      } else if (existing && existing.avatarBlob && record.avatarBlob) {
+        // Keep the first stored avatar; only fill in missing metadata.
+        store.put({
+          ...existing,
+          avatar: record.avatar || existing.avatar || "",
+          nickname: record.nickname || existing.nickname || record.author,
+          avatarFile: existing.avatarFile || record.avatarFile || "",
+        });
+      } else {
+        store.put({ ...record, updatedAt: Date.now() });
+      }
+    };
+    tx.oncomplete = () => resolve(true);
+    tx.onerror = () => reject(tx.error);
+  });
+}
+
+export async function getCreator(author) {
+  if (!author) return null;
+  const db = await openDB();
+  return new Promise((resolve, reject) => {
+    const tx = db.transaction(CREATORS_STORE, "readonly");
+    const req = tx.objectStore(CREATORS_STORE).get(author);
+    req.onsuccess = () => resolve(req.result || null);
+    req.onerror = () => reject(req.error);
+  });
+}
+
+export async function listCreators() {
+  const db = await openDB();
+  return new Promise((resolve, reject) => {
+    const tx = db.transaction(CREATORS_STORE, "readonly");
+    const req = tx.objectStore(CREATORS_STORE).getAll();
+    req.onsuccess = () => resolve(req.result || []);
+    req.onerror = () => reject(req.error);
   });
 }
 
@@ -81,7 +168,9 @@ export async function updateVideoMeta(id, patch) {
     getReq.onsuccess = () => {
       const existing = getReq.result;
       if (!existing) return resolve(false);
-      store.put({ ...existing, ...patch });
+      // Never persist avatar blobs on video rows (legacy rows keep their existing blob).
+      const { avatarBlob: _avatarBlob, ...safePatch } = patch || {};
+      store.put({ ...existing, ...safePatch });
     };
     tx.oncomplete = () => resolve(true);
     tx.onerror = () => reject(tx.error);

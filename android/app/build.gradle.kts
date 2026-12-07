@@ -1,3 +1,5 @@
+import java.util.Properties
+
 plugins {
     id("com.android.application")
     id("org.jetbrains.kotlin.android")
@@ -7,17 +9,51 @@ android {
     namespace = "com.tikvault.app"
     compileSdk = 34
 
+    // CI writes keystore.properties from GitHub Secrets. Without it the APK is
+    // still built with the default debug key, so local builds keep working.
+    val signingPropsFile = rootProject.file("keystore.properties")
+    val signingProps = if (signingPropsFile.exists()) {
+        Properties().apply { signingPropsFile.inputStream().use { load(it) } }
+    } else null
+    val hasReleaseSigning = signingProps?.let {
+        listOf("storeFile", "storePassword", "keyAlias", "keyPassword")
+            .all { key -> !it.getProperty(key).isNullOrBlank() }
+    } == true
+
+    signingConfigs {
+        if (hasReleaseSigning) {
+            create("release") {
+                storeFile = rootProject.file(signingProps!!.getProperty("storeFile"))
+                storePassword = signingProps.getProperty("storePassword")
+                keyAlias = signingProps.getProperty("keyAlias")
+                keyPassword = signingProps.getProperty("keyPassword")
+            }
+        }
+    }
+
     defaultConfig {
         applicationId = "com.tikvault.app"
         minSdk = 26
         targetSdk = 34
-        versionCode = 1
+        // Auto-increment from the GitHub Actions run number; local builds fall back to 2.
+        // Keep this independent of signing config / workflow files.
+        versionCode = 2 + (System.getenv("GITHUB_RUN_NUMBER")?.toIntOrNull() ?: 0)
         versionName = "1.0.0"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
 
     buildTypes {
+        // The uploaded artifact is the debug APK; sign it with the stable key so
+        // an update installs over the old app and keeps its private vault data.
+        getByName("debug") {
+            if (hasReleaseSigning) {
+                signingConfig = signingConfigs.getByName("release")
+            }
+        }
         release {
+            if (hasReleaseSigning) {
+                signingConfig = signingConfigs.getByName("release")
+            }
             isMinifyEnabled = false
             proguardFiles(
                 getDefaultProguardFile("proguard-android-optimize.txt"),

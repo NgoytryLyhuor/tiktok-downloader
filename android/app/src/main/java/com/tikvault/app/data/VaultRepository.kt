@@ -4,6 +4,7 @@ import com.google.gson.Gson
 import com.google.gson.GsonBuilder
 import com.google.gson.reflect.TypeToken
 import java.io.File
+import java.io.IOException
 import java.io.InputStream
 import java.io.OutputStream
 import java.util.zip.ZipEntry
@@ -26,7 +27,11 @@ class VaultRepository(private val rootDir: File) {
         if (!indexFile.exists()) return mutableListOf()
         val type = object : TypeToken<MutableList<VideoItem>>() {}.type
         return runCatching {
-            gson.fromJson<MutableList<VideoItem>>(indexFile.readText(), type) ?: mutableListOf()
+            val parsed = gson.fromJson<MutableList<VideoItem>>(indexFile.readText(), type) ?: mutableListOf()
+            // Older JSON indexes have no cover/avatarUrl fields; Gson leaves those strings null.
+            parsed.map {
+                it.copy(cover = it.cover.orEmpty(), avatarUrl = it.avatarUrl.orEmpty())
+            }.toMutableList()
         }.getOrDefault(mutableListOf())
     }
 
@@ -41,16 +46,20 @@ class VaultRepository(private val rootDir: File) {
         val cutoff = now - SEVEN_DAYS_MS
         var removed = 0
         val kept = mutableListOf<VideoItem>()
+        val removedItems = mutableListOf<VideoItem>()
         for (item in items) {
             if (item.deletedAt != null && item.deletedAt <= cutoff) {
                 File(videosDir, item.filename).delete()
-                item.avatarFile?.let { File(avatarsDir, it).delete() }
+                removedItems.add(item)
                 removed++
             } else {
                 kept.add(item)
             }
         }
-        if (removed > 0) saveAllRaw(kept)
+        if (removed > 0) {
+            removedItems.forEach { deleteAvatarIfUnused(it.avatarFile, kept) }
+            saveAllRaw(kept)
+        }
         return removed
     }
 
@@ -121,24 +130,29 @@ class VaultRepository(private val rootDir: File) {
     fun deleteForever(id: String) {
         val items = loadAllRaw()
         val target = items.find { it.id == id }
+        val remaining = items.filterNot { it.id == id }
         target?.let {
             File(videosDir, it.filename).delete()
-            it.avatarFile?.let { av -> File(avatarsDir, av).delete() }
+            deleteAvatarIfUnused(it.avatarFile, remaining)
         }
-        saveAllRaw(items.filterNot { it.id == id })
+        saveAllRaw(remaining)
     }
 
     @Synchronized
     fun emptyTrash() {
         val items = loadAllRaw()
         val kept = mutableListOf<VideoItem>()
+        val removedItems = mutableListOf<VideoItem>()
         for (it in items) {
             if (it.deletedAt != null) {
                 File(videosDir, it.filename).delete()
-                it.avatarFile?.let { av -> File(avatarsDir, av).delete() }
+                removedItems.add(it)
             } else {
                 kept.add(it)
             }
+        }
+        if (removedItems.isNotEmpty()) {
+            removedItems.forEach { deleteAvatarIfUnused(it.avatarFile, kept) }
         }
         saveAllRaw(kept)
     }
@@ -150,6 +164,7 @@ class VaultRepository(private val rootDir: File) {
     fun exportBackupZip(out: OutputStream, onProgress: (Int, Int) -> Unit = { _, _ -> }) {
         val active = listActive()
         ZipOutputStream(out).use { zos ->
+            val writtenAvatars = mutableSetOf<String>()
             active.forEachIndexed { idx, item ->
                 onProgress(idx + 1, active.size)
                 val vFile = videoFile(item)
@@ -159,7 +174,7 @@ class VaultRepository(private val rootDir: File) {
                     zos.closeEntry()
                 }
                 val avFile = avatarFile(item)
-                if (avFile != null && avFile.exists()) {
+                if (avFile != null && avFile.exists() && writtenAvatars.add(avFile.name)) {
                     zos.putNextEntry(ZipEntry("avatars/${avFile.name}"))
                     avFile.inputStream().use { it.copyTo(zos) }
                     zos.closeEntry()
@@ -176,45 +191,93 @@ class VaultRepository(private val rootDir: File) {
             deleteRecursively()
             mkdirs()
         }
-        var manifestText: String? = null
-        ZipInputStream(input).use { zis ->
-            var entry = zis.nextEntry
-            while (entry != null) {
-                if (!entry.isDirectory) {
+        try {
+            var manifestText: String? = null
+            ZipInputStream(input).use { zis ->
+                var entry = zis.nextEntry
+                while (entry != null) {
                     if (entry.name == "manifest.json") {
-                        manifestText = zis.readBytes().toString(Charsets.UTF_8)
+                        if (!entry.isDirectory) {
+                            manifestText = zis.readBytes().toString(Charsets.UTF_8)
+                        }
                     } else {
-                        val dest = File(tempDir, entry.name)
-                        dest.parentFile?.mkdirs()
-                        dest.outputStream().use { zis.copyTo(it) }
+                        // Canonical-path check prevents Zip Slip ("../" or absolute entries).
+                        val dest = safeEntryFile(tempDir, entry.name)
+                        if (!entry.isDirectory) {
+                            dest.parentFile?.mkdirs()
+                            dest.outputStream().use { zis.copyTo(it) }
+                        }
+                    }
+                    zis.closeEntry()
+                    entry = zis.nextEntry
+                }
+            }
+            val json = manifestText
+                ?: throw IllegalArgumentException("Invalid backup ZIP (missing manifest.json)")
+            val type = object : TypeToken<List<VideoItem>>() {}.type
+            val imported = (gson.fromJson<List<VideoItem>>(json, type) ?: emptyList()).map {
+                it.copy(cover = it.cover.orEmpty(), avatarUrl = it.avatarUrl.orEmpty())
+            }
+            val existingIds = getActiveIdSet()
+            var count = 0
+            for (item in imported) {
+                if (existingIds.contains(item.id)) continue
+                val srcVid = resolveWithin(tempDir, "videos/${item.filename}") ?: continue
+                if (!srcVid.exists()) continue
+                val dstVid = resolveWithin(videosDir, item.filename) ?: continue
+                dstVid.parentFile?.mkdirs()
+                srcVid.copyTo(dstVid, overwrite = true)
+                item.avatarFile?.let { av ->
+                    val srcAv = resolveWithin(tempDir, "avatars/$av")
+                    val dstAv = resolveWithin(avatarsDir, av)
+                    if (srcAv != null && dstAv != null && srcAv.exists()) {
+                        dstAv.parentFile?.mkdirs()
+                        srcAv.copyTo(dstAv, overwrite = true)
                     }
                 }
-                zis.closeEntry()
-                entry = zis.nextEntry
+                upsertVideo(item.copy(deletedAt = null, sizeBytes = dstVid.length()))
+                count++
             }
-        }
-        val json = manifestText ?: run {
+            return count
+        } finally {
             tempDir.deleteRecursively()
-            throw IllegalArgumentException("Invalid backup ZIP (missing manifest.json)")
         }
-        val type = object : TypeToken<List<VideoItem>>() {}.type
-        val imported = gson.fromJson<List<VideoItem>>(json, type) ?: emptyList()
-        val existingIds = getActiveIdSet()
-        var count = 0
-        for (item in imported) {
-            if (existingIds.contains(item.id)) continue
-            val srcVid = File(tempDir, "videos/${item.filename}")
-            if (!srcVid.exists()) continue
-            val dstVid = File(videosDir, item.filename)
-            srcVid.copyTo(dstVid, overwrite = true)
-            item.avatarFile?.let { av ->
-                val srcAv = File(tempDir, "avatars/$av")
-                if (srcAv.exists()) srcAv.copyTo(File(avatarsDir, av), overwrite = true)
-            }
-            upsertVideo(item.copy(deletedAt = null, sizeBytes = dstVid.length()))
-            count++
+    }
+
+    /** Delete an avatar only when no remaining vault item still references it. */
+    private fun deleteAvatarIfUnused(avatarName: String?, remainingItems: Collection<VideoItem>) {
+        val name = avatarName ?: return
+        if (remainingItems.any { it.avatarFile == name }) return
+        File(avatarsDir, name).delete()
+    }
+
+    /** Validate a ZIP entry name and resolve it inside [baseDir]. */
+    private fun safeEntryFile(baseDir: File, entryName: String): File {
+        val normalized = entryName.replace('\\', '/')
+        require(normalized.isNotBlank()) { "Unsafe ZIP entry (empty name)" }
+        require(!normalized.startsWith("/") && !normalized.contains(':')) {
+            "Unsafe ZIP entry: $entryName"
         }
-        tempDir.deleteRecursively()
-        return count
+        require(normalized.split('/').none { it == ".." }) {
+            "Unsafe ZIP entry: $entryName"
+        }
+        val base = baseDir.canonicalFile
+        val target = File(baseDir, normalized).canonicalFile
+        require(target != base && target.path.startsWith(base.path + File.separator)) {
+            "Unsafe ZIP entry: $entryName"
+        }
+        return target
+    }
+
+    /** Resolve a manifest-provided relative path, or return null when it escapes [baseDir]. */
+    private fun resolveWithin(baseDir: File, relative: String): File? {
+        if (relative.isBlank()) return null
+        return try {
+            val base = baseDir.canonicalFile
+            val target = File(baseDir, relative).canonicalFile
+            if (target != base && target.path.startsWith(base.path + File.separator)) target else null
+        } catch (e: IOException) {
+            null
+        }
     }
 }

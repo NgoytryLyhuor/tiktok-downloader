@@ -1,11 +1,19 @@
 package com.tikvault.app.data
 
+import com.google.gson.JsonObject
 import com.google.gson.JsonParser
 import okhttp3.FormBody
 import okhttp3.OkHttpClient
 import okhttp3.Request
 import java.io.File
+import java.io.IOException
 import java.util.concurrent.TimeUnit
+
+/** A network/server error that is likely to succeed on a later attempt. */
+class TransientNetworkException(message: String, cause: Throwable? = null) : IOException(message, cause)
+
+/** Result of a single file download attempt. */
+data class DownloadResult(val success: Boolean, val transient: Boolean = false)
 
 object TikTokApi {
     private val client = OkHttpClient.Builder()
@@ -27,7 +35,12 @@ object TikTokApi {
                 .build()
 
             client.newCall(req).execute().use { res ->
-                if (!res.isSuccessful) error("HTTP ${res.code}")
+                if (!res.isSuccessful) {
+                    if (isTransientHttpCode(res.code)) {
+                        throw TransientNetworkException("HTTP ${res.code}")
+                    }
+                    error("HTTP ${res.code}")
+                }
                 val raw = res.body?.string() ?: error("Empty response")
                 val root = JsonParser.parseString(raw).asJsonObject
                 if (root.get("code")?.asInt != 0 || !root.has("data") || root.get("data").isJsonNull) {
@@ -39,45 +52,112 @@ object TikTokApi {
                 val play = d.get("play")?.takeIf { !it.isJsonNull }?.asString.orEmpty()
                 val wmPlay = d.get("wmplay")?.takeIf { !it.isJsonNull }?.asString.orEmpty()
                 val videoUrl = hdPlay.ifBlank { play }.ifBlank { wmPlay }
-                if (videoUrl.isBlank()) error("No downloadable stream found")
+                val firstImage = firstImageUrl(d)
+                val isPhoto = videoUrl.isBlank() && firstImage.isNotBlank()
+                if (videoUrl.isBlank() && !isPhoto) error("No downloadable stream found")
 
-                val authorObj = d.getAsJsonObject("author")
+                val authorObj = runCatching { d.getAsJsonObject("author") }.getOrNull()
                 val uniqueId = authorObj?.get("unique_id")?.takeIf { !it.isJsonNull }?.asString ?: "tiktok"
                 val nickname = authorObj?.get("nickname")?.takeIf { !it.isJsonNull }?.asString ?: uniqueId
                 val avatarUrl = authorObj?.get("avatar")?.takeIf { !it.isJsonNull }?.asString.orEmpty()
                 val id = d.get("id")?.takeIf { !it.isJsonNull }?.asString ?: System.currentTimeMillis().toString()
                 val title = d.get("title")?.takeIf { !it.isJsonNull }?.asString?.ifBlank { "TikTok Video" } ?: "TikTok Video"
                 val safeAuthor = uniqueId.replace(Regex("[^a-zA-Z0-9._-]"), "_")
+                val cover = stringField(d, "cover")
+                    .ifBlank { stringField(d, "origin_cover") }
+                    .ifBlank { firstImage }
 
                 ResolvedTikTok(
                     id = id,
                     author = "@$uniqueId",
                     nickname = nickname,
                     title = title,
-                    quality = if (hdPlay.isNotBlank()) "HD" else "SD",
-                    videoUrl = videoUrl,
+                    quality = when {
+                        isPhoto -> "PHOTO"
+                        hdPlay.isNotBlank() -> "HD"
+                        else -> "SD"
+                    },
+                    videoUrl = if (isPhoto) firstImage else videoUrl,
                     avatarUrl = avatarUrl,
-                    filename = "${safeAuthor}_${id}.mp4",
-                    sourceUrl = url
+                    filename = if (isPhoto) "${safeAuthor}_${id}.jpg" else "${safeAuthor}_${id}.mp4",
+                    sourceUrl = url,
+                    cover = cover,
+                    watermarked = !isPhoto && hdPlay.isBlank() && play.isBlank() && wmPlay.isNotBlank()
                 )
             }
         }
     }
 
-    fun downloadToFile(url: String, dest: File): Boolean {
-        val req = Request.Builder()
-            .url(url)
-            .header("User-Agent", "Mozilla/5.0 (Linux; Android 14) AppleWebKit/537.36")
-            .header("Referer", "https://www.tiktok.com/")
-            .build()
+    fun downloadToFile(url: String, dest: File): Boolean = downloadToFileDetailed(url, dest).success
 
-        client.newCall(req).execute().use { res ->
-            if (!res.isSuccessful) return false
-            val stream = res.body?.byteStream() ?: return false
-            dest.outputStream().use { out ->
-                stream.copyTo(out)
+    fun downloadToFileDetailed(url: String, dest: File): DownloadResult {
+        return try {
+            val req = Request.Builder()
+                .url(url)
+                .header("User-Agent", "Mozilla/5.0 (Linux; Android 14) AppleWebKit/537.36")
+                .header("Referer", "https://www.tiktok.com/")
+                .build()
+
+            client.newCall(req).execute().use { res ->
+                if (!res.isSuccessful) {
+                    DownloadResult(false, isTransientHttpCode(res.code))
+                } else {
+                    val stream = res.body?.byteStream()
+                    if (stream == null) {
+                        DownloadResult(false, true)
+                    } else {
+                        dest.outputStream().use { out ->
+                            stream.copyTo(out)
+                        }
+                        DownloadResult(dest.exists() && dest.length() > 0L, false)
+                    }
+                }
             }
-            return dest.exists() && dest.length() > 0L
+        } catch (e: IOException) {
+            DownloadResult(false, true)
+        } catch (e: Exception) {
+            DownloadResult(false, false)
         }
+    }
+
+    /** True when a resolution/download failure is likely temporary (network, timeout, 5xx). */
+    fun isTransientFailure(error: Throwable?): Boolean {
+        var current: Throwable? = error
+        var depth = 0
+        while (current != null && depth < 8) {
+            if (current is TransientNetworkException || current is IOException) return true
+            current = current.cause
+            depth++
+        }
+        return false
+    }
+
+    private fun isTransientHttpCode(code: Int): Boolean {
+        return code >= 500 || code == 408 || code == 429
+    }
+
+    private fun stringField(obj: JsonObject?, key: String): String {
+        val value = obj?.get(key) ?: return ""
+        if (value.isJsonNull) return ""
+        return runCatching { value.asString }.getOrDefault("")
+    }
+
+    private fun firstImageUrl(data: JsonObject): String {
+        val images = runCatching { data.getAsJsonArray("images") }.getOrNull() ?: return ""
+        for (element in images) {
+            if (element == null || element.isJsonNull) continue
+            val candidate = when {
+                element.isJsonPrimitive -> runCatching { element.asString }.getOrDefault("")
+                element.isJsonObject -> {
+                    val obj = element.asJsonObject
+                    stringField(obj, "url")
+                        .ifBlank { stringField(obj, "display_image") }
+                        .ifBlank { stringField(obj, "image") }
+                }
+                else -> ""
+            }
+            if (candidate.isNotBlank()) return candidate
+        }
+        return ""
     }
 }

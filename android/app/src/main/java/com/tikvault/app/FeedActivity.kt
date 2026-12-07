@@ -1,6 +1,7 @@
-package com.tikvault.app
+﻿package com.tikvault.app
 
 import android.app.AlertDialog
+import android.content.SharedPreferences
 import android.net.Uri
 import android.os.Bundle
 import android.os.Handler
@@ -11,7 +12,11 @@ import android.view.MotionEvent
 import android.view.View
 import android.view.ViewGroup
 import android.widget.SeekBar
+import android.widget.Toast
 import androidx.appcompat.app.AppCompatActivity
+import androidx.core.view.ViewCompat
+import androidx.core.view.WindowInsetsCompat
+import androidx.core.view.updatePadding
 import androidx.media3.common.MediaItem
 import androidx.media3.common.Player
 import androidx.media3.exoplayer.ExoPlayer
@@ -25,20 +30,27 @@ import com.tikvault.app.databinding.ActivityFeedBinding
 import com.tikvault.app.databinding.DialogProfileBinding
 import com.tikvault.app.databinding.ItemFeedSlideBinding
 import com.tikvault.app.ui.AvatarViewer
+import kotlin.random.Random
 
 class FeedActivity : AppCompatActivity() {
 
     companion object {
         const val EXTRA_IDS = "ids"
         const val EXTRA_START_INDEX = "start_index"
+        private const val PREFS_NAME = "feed_positions"
+        private const val SAVE_INTERVAL_MS = 5000L
     }
 
     private lateinit var binding: ActivityFeedBinding
     private lateinit var repo: VaultRepository
     private lateinit var player: ExoPlayer
+    private lateinit var prefs: SharedPreferences
+    private lateinit var adapter: FeedAdapter
     private var items: MutableList<VideoItem> = mutableListOf()
     private var currentIdx = 0
     private var isMuted = false
+    private var autoNext = false
+    private var lastPositionSaveMs = 0L
     private val seekHandler = Handler(Looper.getMainLooper())
     private var currentHolder: FeedAdapter.SlideVH? = null
 
@@ -49,6 +61,10 @@ class FeedActivity : AppCompatActivity() {
                 val pct = ((player.currentPosition * 1000L) / player.duration).toInt().coerceIn(0, 1000)
                 holder.binding.feedSeekBar.progress = pct
             }
+            val now = System.currentTimeMillis()
+            if (now - lastPositionSaveMs > SAVE_INTERVAL_MS) {
+                saveCurrentPosition()
+            }
             seekHandler.postDelayed(this, 100L)
         }
     }
@@ -58,6 +74,16 @@ class FeedActivity : AppCompatActivity() {
         binding = ActivityFeedBinding.inflate(layoutInflater)
         setContentView(binding.root)
 
+        // OPPO Find X6 / edge-to-edge: keep controls clear of status bar + gesture area.
+        ViewCompat.setOnApplyWindowInsetsListener(binding.feedTopBar) { v, insets ->
+            val bars = insets.getInsets(WindowInsetsCompat.Type.systemBars() or WindowInsetsCompat.Type.displayCutout())
+            val baseTop = (12 * resources.displayMetrics.density).toInt()
+            v.updatePadding(top = baseTop + bars.top)
+            insets
+        }
+        ViewCompat.requestApplyInsets(binding.feedTopBar)
+
+        prefs = getSharedPreferences(PREFS_NAME, MODE_PRIVATE)
         repo = VaultRepository(filesDir)
         val ids = intent.getStringArrayListExtra(EXTRA_IDS).orEmpty()
         val allActive = repo.listActive().associateBy { it.id }
@@ -68,17 +94,24 @@ class FeedActivity : AppCompatActivity() {
         }
 
         player = ExoPlayer.Builder(this).build().apply {
-            repeatMode = Player.REPEAT_MODE_ONE
+            repeatMode = Player.REPEAT_MODE_OFF
         }
 
+        player.addListener(object : Player.Listener {
+            override fun onPlaybackStateChanged(playbackState: Int) {
+                if (playbackState == Player.STATE_ENDED) handlePlaybackEnded()
+            }
+        })
+
         val startIdx = intent.getIntExtra(EXTRA_START_INDEX, 0).coerceIn(0, items.lastIndex)
-        val adapter = FeedAdapter()
+        adapter = FeedAdapter()
         binding.feedPager.adapter = adapter
         binding.feedPager.offscreenPageLimit = 2
         binding.feedPager.setCurrentItem(startIdx, false)
 
         binding.feedPager.registerOnPageChangeCallback(object : ViewPager2.OnPageChangeCallback() {
             override fun onPageSelected(position: Int) {
+                saveCurrentPosition()
                 playAt(position)
             }
         })
@@ -89,6 +122,16 @@ class FeedActivity : AppCompatActivity() {
             isMuted = !isMuted
             player.volume = if (isMuted) 0f else 1f
             binding.feedMuteBtn.text = if (isMuted) "Sound: OFF" else "Sound: ON"
+        }
+
+        binding.feedShuffleBtn.setOnClickListener { shuffleItems() }
+
+        binding.feedAutoBtn.alpha = 0.6f
+        binding.feedAutoBtn.setOnClickListener {
+            autoNext = !autoNext
+            binding.feedAutoBtn.text = if (autoNext) "Auto: ON" else "Auto: OFF"
+            applyAutoNextMode()
+            binding.feedAutoBtn.alpha = if (autoNext) 1.0f else 0.6f
         }
 
         binding.feedLikeBtn.setOnClickListener {
@@ -104,7 +147,9 @@ class FeedActivity : AppCompatActivity() {
                 .setTitle("Move to Trash?")
                 .setMessage("Move ${item.author} video to Trash? (Auto-deletes after 7 days)")
                 .setPositiveButton("Move") { _, _ ->
+                    saveCurrentPosition()
                     repo.softDelete(item.id)
+                    prefs.edit().remove(positionKey(item.id)).apply()
                     items.removeAt(currentIdx)
                     if (items.isEmpty()) {
                         finish()
@@ -136,15 +181,79 @@ class FeedActivity : AppCompatActivity() {
         holder?.let {
             it.binding.playerView.player = player
             it.binding.pauseIndicator.visibility = View.GONE
+            it.binding.feedCaptionText.visibility = View.GONE
         }
 
         val file = repo.videoFile(item)
+        val resumeMs = prefs.getLong(positionKey(item.id), 0L)
         player.setMediaItem(MediaItem.fromUri(Uri.fromFile(file)))
         player.prepare()
+        if (resumeMs > 0L) {
+            player.seekTo(resumeMs)
+        }
         player.volume = if (isMuted) 0f else 1f
+        player.repeatMode = if (autoNext) Player.REPEAT_MODE_OFF else Player.REPEAT_MODE_ONE
         player.playWhenReady = true
+        lastPositionSaveMs = System.currentTimeMillis()
         seekHandler.removeCallbacks(seekRunnable)
         seekHandler.post(seekRunnable)
+    }
+
+    private fun shuffleItems() {
+        if (items.size < 2) return
+        saveCurrentPosition()
+        val currentId = items.getOrNull(currentIdx)?.id
+
+        for (i in items.lastIndex downTo 1) {
+            val j = Random.nextInt(i + 1)
+            val tmp = items[i]
+            items[i] = items[j]
+            items[j] = tmp
+        }
+        adapter.notifyDataSetChanged()
+
+        val newIdx = currentId?.let { id -> items.indexOfFirst { it.id == id } }
+            ?.takeIf { it >= 0 }
+            ?: 0
+        currentIdx = newIdx
+        binding.feedPager.setCurrentItem(newIdx, false)
+        playAt(newIdx)
+        Toast.makeText(this, "Feed shuffled", Toast.LENGTH_SHORT).show()
+    }
+
+    private fun applyAutoNextMode() {
+        if (!this::player.isInitialized) return
+        player.repeatMode = if (autoNext) Player.REPEAT_MODE_OFF else Player.REPEAT_MODE_ONE
+    }
+
+    private fun handlePlaybackEnded() {
+        val item = items.getOrNull(currentIdx)
+        if (autoNext && currentIdx < items.lastIndex) {
+            resetSavedPosition(item)
+            binding.feedPager.setCurrentItem(currentIdx + 1, false)
+        } else {
+            resetSavedPosition(item)
+            player.seekTo(0L)
+            player.play()
+        }
+    }
+
+    private fun positionKey(id: String): String = "pos_$id"
+
+    private fun resetSavedPosition(item: VideoItem?) {
+        if (item == null) return
+        prefs.edit().putLong(positionKey(item.id), 0L).apply()
+    }
+
+    private fun saveCurrentPosition() {
+        if (!this::player.isInitialized) return
+        val item = items.getOrNull(currentIdx) ?: return
+        if (player.mediaItemCount == 0) return
+        val pos = runCatching { player.currentPosition }.getOrDefault(0L)
+        if (pos >= 0L) {
+            prefs.edit().putLong(positionKey(item.id), pos).apply()
+        }
+        lastPositionSaveMs = System.currentTimeMillis()
     }
 
     private fun updateTopLike(fav: Boolean) {
@@ -178,15 +287,24 @@ class FeedActivity : AppCompatActivity() {
 
     private fun showAvatarViewer(item: VideoItem) {
         val wasPlaying = player.isPlaying
-        if (wasPlaying) player.pause()
+        if (wasPlaying) {
+            player.pause()
+            saveCurrentPosition()
+        }
         AvatarViewer.show(this, repo.avatarFile(item), item.nickname, item.author) {
             if (wasPlaying) player.play()
         }
     }
 
+    override fun onPause() {
+        saveCurrentPosition()
+        super.onPause()
+    }
+
     override fun onDestroy() {
+        saveCurrentPosition()
         seekHandler.removeCallbacks(seekRunnable)
-        player.release()
+        if (this::player.isInitialized) player.release()
         super.onDestroy()
     }
 
@@ -203,6 +321,7 @@ class FeedActivity : AppCompatActivity() {
             val b = holder.binding
             b.feedAuthorText.text = item.author
             b.feedCaptionText.text = item.title
+            b.feedWmBadge.visibility = if (item.watermarked) View.VISIBLE else View.GONE
             b.feedSeekBar.progress = 0
 
             val avFile = repo.avatarFile(item)
@@ -215,6 +334,10 @@ class FeedActivity : AppCompatActivity() {
             }
 
             b.feedAuthorRow.setOnClickListener { showProfilePopup(item) }
+            b.feedCaptionText.visibility = View.GONE
+            b.feedInfoBtn.setOnClickListener {
+                b.feedCaptionText.visibility = if (b.feedCaptionText.visibility == View.VISIBLE) View.GONE else View.VISIBLE
+            }
 
             val detector = GestureDetector(
                 this@FeedActivity,
@@ -222,6 +345,7 @@ class FeedActivity : AppCompatActivity() {
                     override fun onSingleTapConfirmed(e: MotionEvent): Boolean {
                         if (player.isPlaying) {
                             player.pause()
+                            saveCurrentPosition()
                             b.pauseIndicator.visibility = View.VISIBLE
                         } else {
                             player.play()
@@ -272,3 +396,7 @@ class FeedActivity : AppCompatActivity() {
         inner class SlideVH(val binding: ItemFeedSlideBinding) : RecyclerView.ViewHolder(binding.root)
     }
 }
+
+
+
+

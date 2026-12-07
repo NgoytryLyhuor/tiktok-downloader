@@ -5,14 +5,20 @@ import android.os.Bundle
 import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
+import android.widget.Toast
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.fragment.app.Fragment
+import androidx.lifecycle.lifecycleScope
 import androidx.work.WorkInfo
 import androidx.work.WorkManager
 import com.tikvault.app.MainActivity
 import com.tikvault.app.data.LinkExtractor
 import com.tikvault.app.databinding.FragmentDownloadBinding
 import com.tikvault.app.worker.DownloadWorker
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import java.io.File
 import java.util.UUID
 
 class DownloadFragment : Fragment() {
@@ -20,6 +26,7 @@ class DownloadFragment : Fragment() {
     private var _binding: FragmentDownloadBinding? = null
     private val binding get() = _binding!!
     private var observedWorkId: UUID? = null
+    private var lastFailedFile: String? = null
 
     private val pickTxtLauncher = registerForActivityResult(
         ActivityResultContracts.GetContent()
@@ -64,7 +71,35 @@ class DownloadFragment : Fragment() {
             (activity as? MainActivity)?.enqueueBackgroundDownload(links)
         }
 
-        observedWorkId?.let { observeWork(it) }
+        binding.downloadCancelBtn.setOnClickListener {
+            (activity as? MainActivity)?.cancelDownload()
+            binding.downloadCancelBtn.isEnabled = false
+            binding.downloadStatusText.visibility = View.VISIBLE
+            binding.downloadStatusText.text = "Cancelling downloads..."
+        }
+
+        binding.downloadRetryFailedBtn.setOnClickListener { retryFailed() }
+
+        val workId = observedWorkId ?: (activity as? MainActivity)?.lastWorkId
+        workId?.let { observeWork(it) }
+    }
+
+    private fun retryFailed() {
+        val path = lastFailedFile ?: return
+        viewLifecycleOwner.lifecycleScope.launch {
+            val lines = withContext(Dispatchers.IO) {
+                runCatching {
+                    File(path).readLines().map { it.trim() }.filter { it.isNotBlank() }
+                }.getOrDefault(emptyList())
+            }
+            if (lines.isEmpty()) {
+                Toast.makeText(requireContext(), "No failed links to retry.", Toast.LENGTH_SHORT).show()
+                return@launch
+            }
+            (activity as? MainActivity)?.enqueueBackgroundDownload(lines)
+            binding.downloadStatusText.visibility = View.VISIBLE
+            binding.downloadStatusText.text = "Retrying ${lines.size} failed link(s)..."
+        }
     }
 
     fun observeWork(workId: UUID) {
@@ -78,6 +113,9 @@ class DownloadFragment : Fragment() {
                 val data = if (info.state == WorkInfo.State.SUCCEEDED) info.outputData else info.progress
                 val done = data.getInt(DownloadWorker.KEY_DONE, 0)
                 val total = data.getInt(DownloadWorker.KEY_TOTAL, 0)
+                val saved = data.getInt(DownloadWorker.KEY_SAVED, 0)
+                val skipped = data.getInt(DownloadWorker.KEY_SKIPPED, 0)
+                val failed = data.getInt(DownloadWorker.KEY_FAILED, 0)
                 val current = data.getString(DownloadWorker.KEY_CURRENT).orEmpty()
 
                 binding.downloadProgress.visibility = View.VISIBLE
@@ -89,9 +127,24 @@ class DownloadFragment : Fragment() {
                 if (current.isNotBlank()) {
                     binding.downloadStatusText.text = "$done/$total • $current"
                 }
+                binding.downloadCountsText.visibility = View.VISIBLE
+                binding.downloadCountsText.text = "Saved $saved • Skipped $skipped • Failed $failed"
+
                 val running = info.state == WorkInfo.State.RUNNING || info.state == WorkInfo.State.ENQUEUED
                 binding.startDownloadBtn.isEnabled = !running
                 binding.clearInputBtn.isEnabled = !running
+                binding.downloadCancelBtn.visibility = if (running) View.VISIBLE else View.GONE
+                binding.downloadCancelBtn.isEnabled = running
+
+                val failedFile = info.outputData.getString(DownloadWorker.KEY_FAILED_FILE)
+                if (!failedFile.isNullOrBlank() && File(failedFile).exists()) {
+                    lastFailedFile = failedFile
+                }
+                val finished = info.state == WorkInfo.State.SUCCEEDED || info.state == WorkInfo.State.FAILED
+                val retryPath = lastFailedFile
+                binding.downloadRetryFailedBtn.visibility = if (
+                    finished && failed > 0 && retryPath != null && File(retryPath).exists()
+                ) View.VISIBLE else View.GONE
             }
     }
 

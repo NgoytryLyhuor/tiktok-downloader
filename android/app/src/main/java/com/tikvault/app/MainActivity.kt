@@ -10,6 +10,10 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.appcompat.app.AppCompatActivity
 import androidx.core.content.ContextCompat
 import androidx.fragment.app.Fragment
+import androidx.work.BackoffPolicy
+import androidx.work.Constraints
+import androidx.work.ExistingWorkPolicy
+import androidx.work.NetworkType
 import androidx.work.OneTimeWorkRequestBuilder
 import androidx.work.WorkManager
 import androidx.work.workDataOf
@@ -22,14 +26,26 @@ import com.tikvault.app.ui.TikTokBrowserFragment
 import com.tikvault.app.worker.DownloadWorker
 import java.io.File
 import java.util.UUID
+import java.util.concurrent.TimeUnit
 
 class MainActivity : AppCompatActivity() {
+
+    companion object {
+        const val DOWNLOAD_UNIQUE_WORK = "tikvault_download_batch"
+    }
 
     private lateinit var binding: ActivityMainBinding
     private val downloadFragment = DownloadFragment()
     private val browserFragment = TikTokBrowserFragment()
     private val savedFragment = SavedFragment()
     private val changelogFragment = ChangelogFragment()
+
+    /** The most recently enqueued batch, for queue/progress UI. */
+    var lastWorkId: UUID? = null
+
+    /** True after [cancelDownload] until the next batch is enqueued. */
+    var lastDownloadCancelled: Boolean = false
+        private set
 
     private val notifLauncher = registerForActivityResult(
         ActivityResultContracts.RequestPermission()
@@ -77,12 +93,33 @@ class MainActivity : AppCompatActivity() {
         val queueFile = File(queueDir, "queue_${UUID.randomUUID()}.txt")
         queueFile.writeText(urls.joinToString("\n"))
 
+        val constraints = Constraints.Builder()
+            .setRequiredNetworkType(NetworkType.CONNECTED)
+            .build()
+
         val req = OneTimeWorkRequestBuilder<DownloadWorker>()
             .setInputData(workDataOf(DownloadWorker.KEY_QUEUE_FILE to queueFile.absolutePath))
+            .setConstraints(constraints)
+            .setBackoffCriteria(BackoffPolicy.EXPONENTIAL, 30, TimeUnit.SECONDS)
             .build()
-        WorkManager.getInstance(this).enqueue(req)
+
+        // APPEND_OR_REPLACE keeps batches serial: a new batch waits behind the current one.
+        WorkManager.getInstance(this).enqueueUniqueWork(
+            DOWNLOAD_UNIQUE_WORK,
+            ExistingWorkPolicy.APPEND_OR_REPLACE,
+            req
+        )
+        lastWorkId = req.id
+        lastDownloadCancelled = false
         Toast.makeText(this, "Queued ${urls.size} video(s) in background", Toast.LENGTH_SHORT).show()
         downloadFragment.observeWork(req.id)
+    }
+
+    /** Cancel the active download batch and every batch queued behind it. */
+    fun cancelDownload() {
+        WorkManager.getInstance(this).cancelUniqueWork(DOWNLOAD_UNIQUE_WORK)
+        lastDownloadCancelled = true
+        Toast.makeText(this, "Download cancelled", Toast.LENGTH_SHORT).show()
     }
 
     fun openSavedFilteredByAuthor(author: String) {
