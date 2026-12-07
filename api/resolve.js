@@ -13,7 +13,7 @@ export default async function handler(req, res) {
       : (req.query && req.query.url) || "";
 
   const cleanUrl = String(inputUrl).trim();
-  if (!cleanUrl || !/tiktok\.com/i.test(cleanUrl)) {
+  if (!cleanUrl || !/tiktokv?\.com/i.test(cleanUrl)) {
     return res.status(400).json({ ok: false, error: "Please provide a valid TikTok URL." });
   }
 

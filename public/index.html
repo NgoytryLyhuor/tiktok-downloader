@@ -886,6 +886,7 @@
 
         <div class="btn-row">
           <button id="startBtn" class="btn btn-primary">Fetch &amp; Save</button>
+          <button id="pasteBtn" class="btn btn-secondary">Paste</button>
           <button id="clearBtn" class="btn btn-secondary">Clear</button>
         </div>
 
@@ -1260,7 +1261,7 @@
     function normalizeTikTokUrl(rawUrl) {
       try {
         const u = new URL(String(rawUrl || "").trim());
-        if (!/(^|\.)tiktok\.com$/i.test(u.hostname)) return null;
+        if (!/(^|\.)tiktokv?\.com$/i.test(u.hostname)) return null;
         u.search = "";
         u.hash = "";
         return u.toString().replace(/\/$/, "");
@@ -1496,6 +1497,46 @@
       } else {
         updateBatchPanel(null);
       }
+    }
+
+    const pasteBtn = document.getElementById("pasteBtn");
+
+    function applyPastedText(rawText) {
+      const text = String(rawText || "").trim();
+      if (!text) return;
+      const links = extractLinks(text);
+      const targetTab = activeTab === "file" ? (links.length > 1 ? "batch" : "single") : (activeTab === "single" && links.length > 1 ? "batch" : activeTab);
+      if (targetTab !== activeTab) {
+        const btn = document.querySelector(`.tab-btn[data-tab="${targetTab}"]`);
+        if (btn) btn.click();
+      }
+      if (targetTab === "batch") {
+        const batchEl = document.getElementById("batchUrls");
+        const existing = extractLinks(batchEl.value);
+        if (links.length > 0) {
+          batchEl.value = Array.from(new Set([...existing, ...links])).join("\n");
+        } else {
+          batchEl.value = batchEl.value.trim() ? `${batchEl.value.trim()}\n${text}` : text;
+        }
+      } else {
+        document.getElementById("singleUrl").value = links[0] || text;
+      }
+    }
+
+    if (pasteBtn) {
+      pasteBtn.addEventListener("click", async () => {
+        try {
+          if (navigator.clipboard && navigator.clipboard.readText) {
+            const text = await navigator.clipboard.readText();
+            if (text && text.trim()) {
+              applyPastedText(text);
+              return;
+            }
+          }
+        } catch {}
+        const manual = prompt("Paste your TikTok link(s) here:");
+        if (manual && manual.trim()) applyPastedText(manual);
+      });
     }
 
     clearBtn.addEventListener("click", () => {

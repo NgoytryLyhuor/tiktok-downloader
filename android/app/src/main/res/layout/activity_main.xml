@@ -34,7 +34,7 @@
             android:background="?attr/selectableItemBackgroundBorderless"
             android:contentDescription="Settings"
             android:padding="6dp"
-            android:src="@android:drawable/ic_menu_preferences"
+            android:src="@drawable/ic_settings"
             app:tint="@color/text_primary" />
     </LinearLayout>
 

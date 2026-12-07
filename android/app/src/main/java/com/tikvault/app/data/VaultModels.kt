@@ -33,7 +33,7 @@ data class ResolvedTikTok(
 )
 
 object LinkExtractor {
-    private val URL_REGEX = Regex("""https?://[^\s"'<>]+tiktok\.com[^\s"'<>]*""", RegexOption.IGNORE_CASE)
+    private val URL_REGEX = Regex("""https?://[^\s"'<>]+tiktokv?\.com[^\s"'<>]*""", RegexOption.IGNORE_CASE)
     private val VIDEO_ID_REGEX = Regex("""/(?:video|photo)/(\d+)""")
 
     fun extractLinks(raw: String): List<String> {

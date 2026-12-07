@@ -21,12 +21,14 @@ class VaultRepositoryTest {
             https://www.tiktok.com/@a/video/111
             https://www.tiktok.com/@a/video/111
             https://vt.tiktok.com/ZSN12345/
+            https://www.tiktokv.com/share/video/7713230546045848852/
             https://example.com/not-tiktok
         """.trimIndent()
         val links = LinkExtractor.extractLinks(raw)
-        assertEquals(2, links.size)
+        assertEquals(3, links.size)
         assertEquals("111", LinkExtractor.extractVideoId(links[0]))
         assertEquals(null, LinkExtractor.extractVideoId(links[1]))
+        assertEquals("7713230546045848852", LinkExtractor.extractVideoId(links[2]))
     }
 
     @Test
