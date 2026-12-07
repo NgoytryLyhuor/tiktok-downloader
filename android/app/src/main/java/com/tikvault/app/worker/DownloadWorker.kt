@@ -66,7 +66,7 @@ class DownloadWorker(
         val failedUrls = mutableListOf<String>()
 
         try {
-            setForeground(createForegroundInfo(0, urls.size, "Starting download..."))
+            runCatching { setForeground(createForegroundInfo(0, urls.size, "Starting download...")) }
 
             for (url in urls) {
                 if (isStopped) break
@@ -79,7 +79,7 @@ class DownloadWorker(
                     continue
                 }
 
-                setForeground(createForegroundInfo(done, urls.size, "Fetching ${done + 1}/${urls.size}..."))
+                runCatching { setForeground(createForegroundInfo(done, urls.size, "Fetching ${done + 1}/${urls.size}...")) }
 
                 val resolveResult = TikTokApi.resolveVideo(url)
                 val resolved = resolveResult.getOrNull()
@@ -176,7 +176,7 @@ class DownloadWorker(
             }
 
             val cancelled = isStopped
-            val willRetry = transientFailure && !cancelled && runAttemptCount < MAX_ATTEMPTS - 1
+            val willRetry = transientFailure && !cancelled && saved == 0 && skipped == 0 && urls.size <= 5 && runAttemptCount < MAX_ATTEMPTS - 1
             if (willRetry) {
                 keepQueueFileForRetry = true
                 reportProgress(

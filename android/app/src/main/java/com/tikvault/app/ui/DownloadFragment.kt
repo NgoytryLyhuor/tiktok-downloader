@@ -86,6 +86,25 @@ class DownloadFragment : Fragment() {
 
         val workId = observedWorkId ?: (activity as? MainActivity)?.lastWorkId
         workId?.let { observeWork(it) }
+        observeUniqueQueue()
+    }
+
+    private fun observeUniqueQueue() {
+        if (_binding == null || !isAdded) return
+        WorkManager.getInstance(requireContext())
+            .getWorkInfosForUniqueWorkLiveData(MainActivity.DOWNLOAD_UNIQUE_WORK)
+            .observe(viewLifecycleOwner) { infos ->
+                if (_binding == null || infos.isNullOrEmpty()) return@observe
+                val active = infos.firstOrNull { it.state == WorkInfo.State.RUNNING }
+                    ?: infos.firstOrNull { it.state == WorkInfo.State.ENQUEUED }
+                    ?: infos.lastOrNull()
+                    ?: return@observe
+                if (observedWorkId != active.id) {
+                    applyWorkInfo(active, infos.count { it.state == WorkInfo.State.ENQUEUED })
+                } else {
+                    applyWorkInfo(active, infos.count { it.state == WorkInfo.State.ENQUEUED })
+                }
+            }
     }
 
     private fun pasteFromClipboard() {
@@ -136,42 +155,50 @@ class DownloadFragment : Fragment() {
             .getWorkInfoByIdLiveData(workId)
             .observe(viewLifecycleOwner) { info ->
                 if (info == null) return@observe
-                val data = if (info.state == WorkInfo.State.SUCCEEDED) info.outputData else info.progress
-                val done = data.getInt(DownloadWorker.KEY_DONE, 0)
-                val total = data.getInt(DownloadWorker.KEY_TOTAL, 0)
-                val saved = data.getInt(DownloadWorker.KEY_SAVED, 0)
-                val skipped = data.getInt(DownloadWorker.KEY_SKIPPED, 0)
-                val failed = data.getInt(DownloadWorker.KEY_FAILED, 0)
-                val current = data.getString(DownloadWorker.KEY_CURRENT).orEmpty()
-
-                binding.downloadProgress.visibility = View.VISIBLE
-                binding.downloadStatusText.visibility = View.VISIBLE
-                if (total > 0) {
-                    binding.downloadProgress.max = total
-                    binding.downloadProgress.progress = done
-                }
-                if (current.isNotBlank()) {
-                    binding.downloadStatusText.text = "$done/$total • $current"
-                }
-                binding.downloadCountsText.visibility = View.VISIBLE
-                binding.downloadCountsText.text = "Saved $saved • Skipped $skipped • Failed $failed"
-
-                val running = info.state == WorkInfo.State.RUNNING || info.state == WorkInfo.State.ENQUEUED
-                binding.startDownloadBtn.isEnabled = !running
-                binding.clearInputBtn.isEnabled = !running
-                binding.downloadCancelBtn.visibility = if (running) View.VISIBLE else View.GONE
-                binding.downloadCancelBtn.isEnabled = running
-
-                val failedFile = info.outputData.getString(DownloadWorker.KEY_FAILED_FILE)
-                if (!failedFile.isNullOrBlank() && File(failedFile).exists()) {
-                    lastFailedFile = failedFile
-                }
-                val finished = info.state == WorkInfo.State.SUCCEEDED || info.state == WorkInfo.State.FAILED
-                val retryPath = lastFailedFile
-                binding.downloadRetryFailedBtn.visibility = if (
-                    finished && failed > 0 && retryPath != null && File(retryPath).exists()
-                ) View.VISIBLE else View.GONE
+                applyWorkInfo(info, 0)
             }
+    }
+
+    private fun applyWorkInfo(info: WorkInfo, queuedCount: Int) {
+        if (_binding == null) return
+        val data = if (info.state == WorkInfo.State.SUCCEEDED) info.outputData else info.progress
+        val done = data.getInt(DownloadWorker.KEY_DONE, 0)
+        val total = data.getInt(DownloadWorker.KEY_TOTAL, 0)
+        val saved = data.getInt(DownloadWorker.KEY_SAVED, 0)
+        val skipped = data.getInt(DownloadWorker.KEY_SKIPPED, 0)
+        val failed = data.getInt(DownloadWorker.KEY_FAILED, 0)
+        val current = data.getString(DownloadWorker.KEY_CURRENT).orEmpty()
+
+        binding.downloadProgress.visibility = View.VISIBLE
+        binding.downloadStatusText.visibility = View.VISIBLE
+        if (total > 0) {
+            binding.downloadProgress.max = total
+            binding.downloadProgress.progress = done
+        }
+        val queueSuffix = if (queuedCount > 0 && info.state == WorkInfo.State.RUNNING) " (+$queuedCount queued)" else ""
+        if (current.isNotBlank()) {
+            binding.downloadStatusText.text = "$done/$total • $current$queueSuffix"
+        } else if (info.state == WorkInfo.State.ENQUEUED) {
+            binding.downloadStatusText.text = "Waiting in queue (tap Cancel to clear old queue)..."
+        }
+        binding.downloadCountsText.visibility = View.VISIBLE
+        binding.downloadCountsText.text = "Saved $saved • Skipped $skipped • Failed $failed"
+
+        val running = info.state == WorkInfo.State.RUNNING || info.state == WorkInfo.State.ENQUEUED
+        binding.startDownloadBtn.isEnabled = !running
+        binding.clearInputBtn.isEnabled = !running
+        binding.downloadCancelBtn.visibility = if (running) View.VISIBLE else View.GONE
+        binding.downloadCancelBtn.isEnabled = running
+
+        val failedFile = info.outputData.getString(DownloadWorker.KEY_FAILED_FILE)
+        if (!failedFile.isNullOrBlank() && File(failedFile).exists()) {
+            lastFailedFile = failedFile
+        }
+        val finished = info.state == WorkInfo.State.SUCCEEDED || info.state == WorkInfo.State.FAILED
+        val retryPath = lastFailedFile
+        binding.downloadRetryFailedBtn.visibility = if (
+            finished && failed > 0 && retryPath != null && File(retryPath).exists()
+        ) View.VISIBLE else View.GONE
     }
 
     override fun onDestroyView() {

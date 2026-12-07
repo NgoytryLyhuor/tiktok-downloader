@@ -17,8 +17,10 @@ data class DownloadResult(val success: Boolean, val transient: Boolean = false)
 
 object TikTokApi {
     private val client = OkHttpClient.Builder()
-        .connectTimeout(20, TimeUnit.SECONDS)
-        .readTimeout(60, TimeUnit.SECONDS)
+        .connectTimeout(15, TimeUnit.SECONDS)
+        .readTimeout(30, TimeUnit.SECONDS)
+        .writeTimeout(15, TimeUnit.SECONDS)
+        .callTimeout(45, TimeUnit.SECONDS)
         .build()
 
     fun resolveVideo(url: String): Result<ResolvedTikTok> {
