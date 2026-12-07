@@ -72,4 +72,10 @@ class TikTokApiTest {
         val raw = """{"code": -1, "msg": "Video unavailable"}"""
         TikTokApi.parseResolveJson(raw, "https://www.tiktok.com/@x/video/1")
     }
+
+    @Test(expected = TransientNetworkException::class)
+    fun parseResolveJson_throwsTransientOnRateLimitMessage() {
+        val raw = """{"code": -1, "msg": "Free Api Limit: 1 request/second"}"""
+        TikTokApi.parseResolveJson(raw, "https://www.tiktok.com/@x/video/1")
+    }
 }

@@ -1709,7 +1709,7 @@
         let completedCount = startIndex;
         let resolveChain = Promise.resolve();
         const paceResolve = () => {
-          const p = resolveChain.then(() => new Promise((r) => setTimeout(r, 250)));
+          const p = resolveChain.then(() => new Promise((r) => setTimeout(r, 1100)));
           resolveChain = p.catch(() => {});
           return p;
         };
@@ -1726,7 +1726,7 @@
           renderCard(i, url, { status: "loading" });
           try {
             if (links.length > 5) await paceResolve();
-            let res;
+            let res, data;
             for (let attempt = 0; attempt < 2; attempt++) {
               res = await fetch("/api/resolve", {
                 method: "POST",
@@ -1734,10 +1734,11 @@
                 body: JSON.stringify({ url }),
                 signal: batch.controller.signal,
               });
-              if (res.ok || (res.status !== 429 && res.status < 500) || attempt === 1) break;
-              await new Promise((r) => setTimeout(r, 1200));
+              data = await res.json().catch(() => ({ ok: false, error: "Invalid response" }));
+              const rateLimited = res.status === 429 || res.status >= 500 || /limit|frequency|busy|too many/i.test(data.error || "");
+              if (!rateLimited || attempt === 1) break;
+              await new Promise((r) => setTimeout(r, 1500));
             }
-            const data = await res.json();
             if (batch.controller.signal.aborted) return;
             if (data.ok) {
               if (data.quality === "PHOTO" && !/\.jpe?g$/i.test(data.filename || "")) {

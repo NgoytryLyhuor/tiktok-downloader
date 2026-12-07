@@ -34,7 +34,7 @@ object TikTokApi {
     fun resolveVideo(url: String): Result<ResolvedTikTok> {
         return runCatching {
             var lastError: Throwable? = null
-            for (attempt in 0..1) {
+            for (attempt in 0..2) {
                 try {
                     val body = FormBody.Builder()
                         .add("url", url)
@@ -59,10 +59,10 @@ object TikTokApi {
                     }
                 } catch (e: TransientNetworkException) {
                     lastError = e
-                    if (attempt == 0) Thread.sleep(900L)
+                    if (attempt < 2) Thread.sleep(1400L * (attempt + 1))
                 } catch (e: IOException) {
                     lastError = e
-                    if (attempt == 0) Thread.sleep(900L)
+                    if (attempt < 2) Thread.sleep(1200L * (attempt + 1))
                 }
             }
             throw (lastError ?: TransientNetworkException("Resolve failed"))
@@ -73,6 +73,10 @@ object TikTokApi {
         val root = JsonParser.parseString(raw).asJsonObject
         if (root.get("code")?.asInt != 0 || !root.has("data") || root.get("data").isJsonNull) {
             val msg = root.get("msg")?.asString ?: "Could not resolve video"
+            val lower = msg.lowercase()
+            if (lower.contains("limit") || lower.contains("frequency") || lower.contains("busy") || lower.contains("too many") || lower.contains("try again")) {
+                throw TransientNetworkException(msg)
+            }
             error(msg)
         }
         val d = root.getAsJsonObject("data")

@@ -77,7 +77,7 @@ class DownloadWorker(
         try {
             setForeground(createForegroundInfo(0, urls.size, "Starting fast parallel download..."))
 
-            val concurrency = Semaphore(3)
+            val concurrency = Semaphore(4)
             coroutineScope {
                 urls.map { url ->
                     async(Dispatchers.IO) {
@@ -97,9 +97,10 @@ class DownloadWorker(
                                 return@withPermit
                             }
 
-                            // Pace tikwm API resolves gently while keeping MP4 downloads concurrent.
+                            // Pace tikwm API resolves to ~1 req/s to respect its free-tier rate limit,
+                            // while up to 4 MP4 downloads still stream concurrently.
                             resolveMutex.withLock {
-                                val waitMs = 250L - (System.currentTimeMillis() - lastResolveAtMs)
+                                val waitMs = 1100L - (System.currentTimeMillis() - lastResolveAtMs)
                                 if (waitMs > 0L) delay(waitMs)
                                 lastResolveAtMs = System.currentTimeMillis()
                             }
