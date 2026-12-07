@@ -1,0 +1,110 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import resolveHandler from "../api/resolve.js";
+import downloadHandler from "../api/download.js";
+
+function makeRes() {
+  const out = { statusCode: 200, headers: {}, body: null, ended: false };
+  return {
+    out,
+    setHeader(k, v) { out.headers[k] = v; },
+    status(c) { out.statusCode = c; return this; },
+    json(b) { out.body = b; return out; },
+    send(b) { out.body = b; return out; },
+    end() { out.ended = true; return out; },
+  };
+}
+
+test("resolve rejects missing or non-TikTok URLs with 400", async () => {
+  const r1 = makeRes();
+  await resolveHandler({ method: "POST", body: { url: "" } }, r1);
+  assert.equal(r1.out.statusCode, 400);
+  assert.equal(r1.out.body.ok, false);
+
+  const r2 = makeRes();
+  await resolveHandler({ method: "POST", body: { url: "https://example.com/video/1" } }, r2);
+  assert.equal(r2.out.statusCode, 400);
+});
+
+test("resolve accepts tiktokv.com photo carousel and returns all images", async () => {
+  const origFetch = globalThis.fetch;
+  globalThis.fetch = async () => ({
+    ok: true,
+    status: 200,
+    json: async () => ({
+      code: 0,
+      data: {
+        id: "7713230546045848852",
+        title: "Carousel post",
+        author: { unique_id: "creator1", nickname: "Creator", avatar: "https://cdn.example/av.jpg" },
+        images: ["https://cdn.example/1.jpg", "https://cdn.example/2.jpg"],
+      },
+    }),
+  });
+  try {
+    const r = makeRes();
+    await resolveHandler({ method: "POST", body: { url: "https://www.tiktokv.com/share/video/7713230546045848852/" } }, r);
+    assert.equal(r.out.statusCode, 200);
+    assert.equal(r.out.body.ok, true);
+    assert.equal(r.out.body.quality, "PHOTO");
+    assert.deepEqual(r.out.body.images, ["https://cdn.example/1.jpg", "https://cdn.example/2.jpg"]);
+    assert.equal(r.out.body.filename, "creator1_7713230546045848852.jpg");
+  } finally {
+    globalThis.fetch = origFetch;
+  }
+});
+
+test("resolve retries once on HTTP 429 and succeeds", async () => {
+  const origFetch = globalThis.fetch;
+  let calls = 0;
+  globalThis.fetch = async () => {
+    calls++;
+    if (calls === 1) return { ok: false, status: 429, json: async () => ({}) };
+    return {
+      ok: true,
+      status: 200,
+      json: async () => ({
+        code: 0,
+        data: {
+          id: "999",
+          hdplay: "https://cdn.example/hd.mp4",
+          author: { unique_id: "u1", nickname: "U1" },
+        },
+      }),
+    };
+  };
+  try {
+    const r = makeRes();
+    await resolveHandler({ method: "POST", body: { url: "https://www.tiktok.com/@u1/video/999" } }, r);
+    assert.equal(calls, 2);
+    assert.equal(r.out.statusCode, 200);
+    assert.equal(r.out.body.quality, "HD");
+  } finally {
+    globalThis.fetch = origFetch;
+  }
+});
+
+test("resolve returns 504 on upstream timeout", async () => {
+  const origFetch = globalThis.fetch;
+  globalThis.fetch = async () => {
+    const err = new Error("Timed out");
+    err.name = "TimeoutError";
+    throw err;
+  };
+  try {
+    const r = makeRes();
+    await resolveHandler({ method: "POST", body: { url: "https://www.tiktok.com/@u1/video/999" } }, r);
+    assert.equal(r.out.statusCode, 504);
+    assert.equal(r.out.body.ok, false);
+  } finally {
+    globalThis.fetch = origFetch;
+  }
+});
+
+test("download blocks missing URLs and private/localhost SSRF targets", async () => {
+  for (const badUrl of ["", "ftp://example.com/a.mp4", "http://127.0.0.1/secret", "http://localhost:8080/a", "http://169.254.169.254/latest"]) {
+    const r = makeRes();
+    await downloadHandler({ method: "GET", query: { url: badUrl } }, r);
+    assert.equal(r.out.statusCode, 400, `Expected 400 for ${badUrl}`);
+  }
+});

@@ -1721,13 +1721,21 @@
 
           renderCard(i, url, { status: "loading" });
           try {
-            const res = await fetch("/api/resolve", {
-              method: "POST",
-              headers: { "Content-Type": "application/json" },
-              body: JSON.stringify({ url }),
-              signal: batch.controller.signal,
-            });
+            let res;
+            for (let attempt = 0; attempt < 2; attempt++) {
+              res = await fetch("/api/resolve", {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({ url }),
+                signal: batch.controller.signal,
+              });
+              if (res.ok || (res.status !== 429 && res.status < 500) || attempt === 1) break;
+              await new Promise((r) => setTimeout(r, 1200));
+            }
             const data = await res.json();
+            if (links.length > 5 && i < links.length - 1 && !batch.controller.signal.aborted) {
+              await new Promise((r) => setTimeout(r, 250));
+            }
             if (batch.controller.signal.aborted) break;
             if (data.ok) {
               if (data.quality === "PHOTO" && !/\.jpe?g$/i.test(data.filename || "")) {

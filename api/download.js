@@ -1,5 +1,28 @@
 import { Readable } from "node:stream";
 
+function isSafeUpstreamUrl(rawUrl) {
+  try {
+    const u = new URL(String(rawUrl || ""));
+    if (u.protocol !== "https:" && u.protocol !== "http:") return false;
+    const host = u.hostname.toLowerCase();
+    if (
+      host === "localhost" ||
+      host.endsWith(".local") ||
+      host === "::1" ||
+      /^127\./.test(host) ||
+      /^10\./.test(host) ||
+      /^192\.168\./.test(host) ||
+      /^169\.254\./.test(host) ||
+      /^172\.(1[6-9]|2\d|3[01])\./.test(host)
+    ) {
+      return false;
+    }
+    return true;
+  } catch {
+    return false;
+  }
+}
+
 export default async function handler(req, res) {
   res.setHeader("Access-Control-Allow-Origin", "*");
   if (req.method === "OPTIONS") {
@@ -10,7 +33,7 @@ export default async function handler(req, res) {
   const rawName = (req.query && req.query.filename) || "tiktok_video.mp4";
   const filename = String(rawName).replace(/[^a-zA-Z0-9._-]/g, "_");
 
-  if (!videoUrl || !/^https?:\/\//i.test(videoUrl)) {
+  if (!isSafeUpstreamUrl(videoUrl)) {
     return res.status(400).send("Missing or invalid video URL.");
   }
 
@@ -20,6 +43,7 @@ export default async function handler(req, res) {
         "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36",
         Referer: "https://www.tiktok.com/",
       },
+      signal: AbortSignal.timeout(30000),
     });
 
     if (!upstream.ok || !upstream.body) {

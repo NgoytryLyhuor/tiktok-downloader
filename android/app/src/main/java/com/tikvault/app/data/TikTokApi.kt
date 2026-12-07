@@ -23,69 +23,87 @@ object TikTokApi {
 
     fun resolveVideo(url: String): Result<ResolvedTikTok> {
         return runCatching {
-            val body = FormBody.Builder()
-                .add("url", url)
-                .add("hd", "1")
-                .build()
+            var lastError: Throwable? = null
+            for (attempt in 0..1) {
+                try {
+                    val body = FormBody.Builder()
+                        .add("url", url)
+                        .add("hd", "1")
+                        .build()
 
-            val req = Request.Builder()
-                .url("https://www.tikwm.com/api/")
-                .post(body)
-                .header("User-Agent", "Mozilla/5.0 (Linux; Android 14) AppleWebKit/537.36")
-                .build()
+                    val req = Request.Builder()
+                        .url("https://www.tikwm.com/api/")
+                        .post(body)
+                        .header("User-Agent", "Mozilla/5.0 (Linux; Android 14) AppleWebKit/537.36")
+                        .build()
 
-            client.newCall(req).execute().use { res ->
-                if (!res.isSuccessful) {
-                    if (isTransientHttpCode(res.code)) {
-                        throw TransientNetworkException("HTTP ${res.code}")
+                    client.newCall(req).execute().use { res ->
+                        if (!res.isSuccessful) {
+                            if (isTransientHttpCode(res.code)) {
+                                throw TransientNetworkException("HTTP ${res.code}")
+                            }
+                            error("HTTP ${res.code}")
+                        }
+                        val raw = res.body?.string() ?: error("Empty response")
+                        return@runCatching parseResolveJson(raw, url)
                     }
-                    error("HTTP ${res.code}")
+                } catch (e: TransientNetworkException) {
+                    lastError = e
+                    if (attempt == 0) Thread.sleep(900L)
+                } catch (e: IOException) {
+                    lastError = e
+                    if (attempt == 0) Thread.sleep(900L)
                 }
-                val raw = res.body?.string() ?: error("Empty response")
-                val root = JsonParser.parseString(raw).asJsonObject
-                if (root.get("code")?.asInt != 0 || !root.has("data") || root.get("data").isJsonNull) {
-                    val msg = root.get("msg")?.asString ?: "Could not resolve video"
-                    error(msg)
-                }
-                val d = root.getAsJsonObject("data")
-                val hdPlay = d.get("hdplay")?.takeIf { !it.isJsonNull }?.asString.orEmpty()
-                val play = d.get("play")?.takeIf { !it.isJsonNull }?.asString.orEmpty()
-                val wmPlay = d.get("wmplay")?.takeIf { !it.isJsonNull }?.asString.orEmpty()
-                val videoUrl = hdPlay.ifBlank { play }.ifBlank { wmPlay }
-                val firstImage = firstImageUrl(d)
-                val isPhoto = videoUrl.isBlank() && firstImage.isNotBlank()
-                if (videoUrl.isBlank() && !isPhoto) error("No downloadable stream found")
-
-                val authorObj = runCatching { d.getAsJsonObject("author") }.getOrNull()
-                val uniqueId = authorObj?.get("unique_id")?.takeIf { !it.isJsonNull }?.asString ?: "tiktok"
-                val nickname = authorObj?.get("nickname")?.takeIf { !it.isJsonNull }?.asString ?: uniqueId
-                val avatarUrl = authorObj?.get("avatar")?.takeIf { !it.isJsonNull }?.asString.orEmpty()
-                val id = d.get("id")?.takeIf { !it.isJsonNull }?.asString ?: System.currentTimeMillis().toString()
-                val title = d.get("title")?.takeIf { !it.isJsonNull }?.asString?.ifBlank { "TikTok Video" } ?: "TikTok Video"
-                val safeAuthor = uniqueId.replace(Regex("[^a-zA-Z0-9._-]"), "_")
-                val cover = stringField(d, "cover")
-                    .ifBlank { stringField(d, "origin_cover") }
-                    .ifBlank { firstImage }
-
-                ResolvedTikTok(
-                    id = id,
-                    author = "@$uniqueId",
-                    nickname = nickname,
-                    title = title,
-                    quality = when {
-                        isPhoto -> "PHOTO"
-                        hdPlay.isNotBlank() -> "HD"
-                        else -> "SD"
-                    },
-                    videoUrl = if (isPhoto) firstImage else videoUrl,
-                    avatarUrl = avatarUrl,
-                    filename = if (isPhoto) "${safeAuthor}_${id}.jpg" else "${safeAuthor}_${id}.mp4",
-                    sourceUrl = url,
-                    cover = cover,
-                    watermarked = !isPhoto && hdPlay.isBlank() && play.isBlank() && wmPlay.isNotBlank()
-                )
             }
+            throw (lastError ?: TransientNetworkException("Resolve failed"))
         }
+    }
+
+    internal fun parseResolveJson(raw: String, sourceUrl: String): ResolvedTikTok {
+        val root = JsonParser.parseString(raw).asJsonObject
+        if (root.get("code")?.asInt != 0 || !root.has("data") || root.get("data").isJsonNull) {
+            val msg = root.get("msg")?.asString ?: "Could not resolve video"
+            error(msg)
+        }
+        val d = root.getAsJsonObject("data")
+        val hdPlay = d.get("hdplay")?.takeIf { !it.isJsonNull }?.asString.orEmpty()
+        val play = d.get("play")?.takeIf { !it.isJsonNull }?.asString.orEmpty()
+        val wmPlay = d.get("wmplay")?.takeIf { !it.isJsonNull }?.asString.orEmpty()
+        val videoUrl = hdPlay.ifBlank { play }.ifBlank { wmPlay }
+        val images = allImageUrls(d)
+        val firstImage = images.firstOrNull().orEmpty()
+        val isPhoto = videoUrl.isBlank() && firstImage.isNotBlank()
+        if (videoUrl.isBlank() && !isPhoto) error("No downloadable stream found")
+
+        val authorObj = runCatching { d.getAsJsonObject("author") }.getOrNull()
+        val uniqueId = authorObj?.get("unique_id")?.takeIf { !it.isJsonNull }?.asString ?: "tiktok"
+        val nickname = authorObj?.get("nickname")?.takeIf { !it.isJsonNull }?.asString ?: uniqueId
+        val avatarUrl = authorObj?.get("avatar")?.takeIf { !it.isJsonNull }?.asString.orEmpty()
+        val id = d.get("id")?.takeIf { !it.isJsonNull }?.asString ?: System.currentTimeMillis().toString()
+        val title = d.get("title")?.takeIf { !it.isJsonNull }?.asString?.ifBlank { "TikTok Video" } ?: "TikTok Video"
+        val safeAuthor = uniqueId.replace(Regex("[^a-zA-Z0-9._-]"), "_")
+        val cover = stringField(d, "cover")
+            .ifBlank { stringField(d, "origin_cover") }
+            .ifBlank { firstImage }
+
+        return ResolvedTikTok(
+            id = id,
+            author = "@$uniqueId",
+            nickname = nickname,
+            title = title,
+            quality = when {
+                isPhoto -> "PHOTO"
+                hdPlay.isNotBlank() -> "HD"
+                else -> "SD"
+            },
+            videoUrl = if (isPhoto) firstImage else videoUrl,
+            avatarUrl = avatarUrl,
+            filename = if (isPhoto) "${safeAuthor}_${id}.jpg" else "${safeAuthor}_${id}.mp4",
+            sourceUrl = sourceUrl,
+            cover = cover,
+            watermarked = !isPhoto && hdPlay.isBlank() && play.isBlank() && wmPlay.isNotBlank(),
+            images = if (isPhoto) images else emptyList()
+        )
     }
 
     fun downloadToFile(url: String, dest: File): Boolean = downloadToFileDetailed(url, dest).success
@@ -142,8 +160,9 @@ object TikTokApi {
         return runCatching { value.asString }.getOrDefault("")
     }
 
-    private fun firstImageUrl(data: JsonObject): String {
-        val images = runCatching { data.getAsJsonArray("images") }.getOrNull() ?: return ""
+    private fun allImageUrls(data: JsonObject): List<String> {
+        val images = runCatching { data.getAsJsonArray("images") }.getOrNull() ?: return emptyList()
+        val out = mutableListOf<String>()
         for (element in images) {
             if (element == null || element.isJsonNull) continue
             val candidate = when {
@@ -156,8 +175,8 @@ object TikTokApi {
                 }
                 else -> ""
             }
-            if (candidate.isNotBlank()) return candidate
+            if (candidate.isNotBlank()) out.add(candidate)
         }
-        return ""
+        return out
     }
 }

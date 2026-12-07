@@ -15,7 +15,8 @@ data class VideoItem(
     val deletedAt: Long? = null,
     val cover: String = "",
     val avatarUrl: String = "",
-    val watermarked: Boolean = false
+    val watermarked: Boolean = false,
+    val extraImages: List<String> = emptyList()
 )
 
 data class ResolvedTikTok(
@@ -29,7 +30,8 @@ data class ResolvedTikTok(
     val filename: String,
     val sourceUrl: String,
     val cover: String = "",
-    val watermarked: Boolean = false
+    val watermarked: Boolean = false,
+    val images: List<String> = emptyList()
 )
 
 object LinkExtractor {

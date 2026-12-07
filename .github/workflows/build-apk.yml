@@ -42,6 +42,14 @@ jobs:
             echo "Signing secrets not configured yet; falling back to the debug key."
           fi
 
+      - name: Set up Node 20 & run API tests
+        uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+
+      - name: Run API unit tests
+        run: npm test
+
       - name: Run unit tests & build Debug APK
         working-directory: android
         run: gradle testDebugUnitTest assembleDebug --no-daemon --max-workers=2

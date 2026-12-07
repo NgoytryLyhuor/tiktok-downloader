@@ -14,6 +14,7 @@ import com.tikvault.app.data.LinkExtractor
 import com.tikvault.app.data.TikTokApi
 import com.tikvault.app.data.VaultRepository
 import com.tikvault.app.data.VideoItem
+import kotlinx.coroutines.delay
 import java.io.File
 
 class DownloadWorker(
@@ -126,6 +127,20 @@ class DownloadWorker(
                     }
                 }
 
+                val extraImageFiles = mutableListOf<String>()
+                if (resolved.images.size > 1) {
+                    val base = resolved.filename.substringBeforeLast(".")
+                    resolved.images.drop(1).forEachIndexed { idx, imgUrl ->
+                        val slideName = "${base}_slide_${idx + 1}.jpg"
+                        val slideDest = File(repo.videosDir, slideName)
+                        if (TikTokApi.downloadToFile(imgUrl, slideDest)) {
+                            extraImageFiles.add(slideName)
+                        } else {
+                            slideDest.delete()
+                        }
+                    }
+                }
+
                 repo.upsertVideo(
                     VideoItem(
                         id = resolved.id,
@@ -139,13 +154,17 @@ class DownloadWorker(
                         sizeBytes = videoFile.length(),
                         cover = resolved.cover,
                         avatarUrl = resolved.avatarUrl,
-                        watermarked = resolved.watermarked
+                        watermarked = resolved.watermarked,
+                        extraImages = extraImageFiles
                     )
                 )
                 savedIds.add(resolved.id)
                 saved++
                 done++
                 reportProgress(done, urls.size, saved, skipped, failed, "Saved ${resolved.author}")
+                if (urls.size > 5 && done < urls.size && !isStopped) {
+                    delay(350L)
+                }
             }
 
             val cancelled = isStopped

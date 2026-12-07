@@ -140,6 +140,28 @@ class FeedActivity : AppCompatActivity() {
         currentHolder = holder
 
         val file = repo.videoFile(item)
+        if (!file.exists() || file.length() == 0L) {
+            player.pause()
+            seekHandler.removeCallbacks(seekRunnable)
+            holder?.binding?.playerView?.player = null
+            AlertDialog.Builder(this)
+                .setTitle("Media file missing")
+                .setMessage("The file for ${item.author} is missing or empty on disk.")
+                .setPositiveButton("Move to Trash") { _, _ ->
+                    repo.softDelete(item.id)
+                    items.removeAt(position)
+                    originalItems = originalItems.filterNot { it.id == item.id }
+                    if (items.isEmpty()) {
+                        finish()
+                    } else {
+                        adapter.notifyDataSetChanged()
+                        playAt(position.coerceAtMost(items.lastIndex))
+                    }
+                }
+                .setNegativeButton("Skip", null)
+                .show()
+            return
+        }
         val isPhoto = item.quality == "PHOTO" || file.extension.equals("jpg", true) || file.extension.equals("jpeg", true) || file.extension.equals("png", true)
 
         holder?.let {
@@ -148,8 +170,22 @@ class FeedActivity : AppCompatActivity() {
                 it.binding.playerView.visibility = View.GONE
                 it.binding.feedPhotoView.visibility = View.VISIBLE
                 it.binding.feedSeekBar.visibility = View.GONE
-                it.binding.feedPhotoView.load(file)
+                val slides = (listOf(file) + item.extraImages.map { name -> File(repo.videosDir, name) })
+                    .filter { f -> f.exists() && f.length() > 0L }
+                var slideIdx = 0
+                it.binding.feedPhotoView.load(slides.firstOrNull() ?: file)
+                if (slides.size > 1) {
+                    binding.feedCounterText.text = "${position + 1} / ${items.size} • 1/${slides.size}"
+                    it.binding.feedPhotoView.setOnClickListener {
+                        slideIdx = (slideIdx + 1) % slides.size
+                        holder.binding.feedPhotoView.load(slides[slideIdx])
+                        binding.feedCounterText.text = "${position + 1} / ${items.size} • ${slideIdx + 1}/${slides.size}"
+                    }
+                } else {
+                    it.binding.feedPhotoView.setOnClickListener(null)
+                }
             } else {
+                it.binding.feedPhotoView.setOnClickListener(null)
                 it.binding.feedPhotoView.visibility = View.GONE
                 it.binding.playerView.visibility = View.VISIBLE
                 it.binding.feedSeekBar.visibility = View.VISIBLE

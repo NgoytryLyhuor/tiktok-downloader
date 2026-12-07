@@ -18,14 +18,27 @@ export default async function handler(req, res) {
   }
 
   try {
-    const apiRes = await fetch("https://www.tikwm.com/api/", {
-      method: "POST",
-      headers: {
-        "Content-Type": "application/x-www-form-urlencoded;charset=UTF-8",
-        "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36",
-      },
-      body: new URLSearchParams({ url: cleanUrl, hd: "1" }),
-    });
+    let apiRes;
+    for (let attempt = 0; attempt < 2; attempt++) {
+      apiRes = await fetch("https://www.tikwm.com/api/", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/x-www-form-urlencoded;charset=UTF-8",
+          "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36",
+        },
+        body: new URLSearchParams({ url: cleanUrl, hd: "1" }),
+        signal: AbortSignal.timeout(12000),
+      });
+      if (apiRes.ok || (apiRes.status !== 429 && apiRes.status < 500) || attempt === 1) break;
+      await new Promise((r) => setTimeout(r, 700));
+    }
+
+    if (!apiRes.ok) {
+      return res.status(502).json({
+        ok: false,
+        error: `Upstream resolver error (HTTP ${apiRes.status}).`,
+      });
+    }
 
     const data = await apiRes.json();
     if (!data || data.code !== 0 || !data.data) {
@@ -119,7 +132,8 @@ export default async function handler(req, res) {
       sourceUrl: cleanUrl,
     });
   } catch (err) {
-    return res.status(500).json({
+    const isTimeout = err && (err.name === "TimeoutError" || err.name === "AbortError");
+    return res.status(isTimeout ? 504 : 502).json({
       ok: false,
       error: err && err.message ? err.message : "Failed to resolve video.",
     });

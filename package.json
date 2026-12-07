@@ -5,7 +5,8 @@
   "type": "module",
   "description": "Mobile-responsive TikTok single & batch (.txt) video downloader for Vercel",
   "scripts": {
-    "dev": "vercel dev"
+    "dev": "vercel dev",
+    "test": "node --test tests/api.test.mjs"
   },
   "engines": {
     "node": ">=20.0.0"

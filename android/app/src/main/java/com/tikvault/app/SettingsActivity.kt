@@ -1,6 +1,8 @@
 package com.tikvault.app
 
 import android.content.Context
+import android.content.Intent
+import android.net.Uri
 import android.os.Bundle
 import android.view.View
 import android.widget.Toast
@@ -126,6 +128,8 @@ class SettingsActivity : AppCompatActivity() {
             restoreLauncher.launch(arrayOf("application/zip"))
         }
 
+        binding.checkUpdateBtn.setOnClickListener { checkForAppUpdate() }
+
         binding.settingsRoadmapText.text = """
             • Per-creator folders — Group saved videos by creator.
             • Auto-scroll carousel slides — Swipe horizontally through multi-photo posts.
@@ -151,6 +155,53 @@ class SettingsActivity : AppCompatActivity() {
         """.trimIndent()
 
         refreshSummary()
+    }
+
+    private fun checkForAppUpdate() {
+        val pkgInfo = runCatching { packageManager.getPackageInfo(packageName, 0) }.getOrNull()
+        val currentCode = if (android.os.Build.VERSION.SDK_INT >= 28) {
+            pkgInfo?.longVersionCode ?: 1L
+        } else {
+            @Suppress("DEPRECATION")
+            (pkgInfo?.versionCode ?: 1).toLong()
+        }
+        binding.checkUpdateBtn.isEnabled = false
+        binding.updateStatusText.text = "Checking GitHub for updates (current build #$currentCode)..."
+
+        lifecycleScope.launch {
+            val result = withContext(Dispatchers.IO) {
+                runCatching {
+                    val client = okhttp3.OkHttpClient()
+                    val req = okhttp3.Request.Builder()
+                        .url("https://api.github.com/repos/NgoytryLyhuor/tiktok-downloader/actions/runs?branch=main&status=success&per_page=1")
+                        .header("Accept", "application/vnd.github+json")
+                        .build()
+                    client.newCall(req).execute().use { res ->
+                        if (!res.isSuccessful) error("HTTP ${res.code}")
+                        val raw = res.body?.string().orEmpty()
+                        val root = com.google.gson.JsonParser.parseString(raw).asJsonObject
+                        val runs = root.getAsJsonArray("workflow_runs")
+                        val latest = runs?.firstOrNull()?.asJsonObject ?: error("No builds found")
+                        val runNumber = latest.get("run_number")?.asLong ?: 0L
+                        val htmlUrl = latest.get("html_url")?.asString.orEmpty()
+                        Pair(2L + runNumber, htmlUrl)
+                    }
+                }
+            }
+            binding.checkUpdateBtn.isEnabled = true
+            val pair = result.getOrNull()
+            if (pair == null) {
+                binding.updateStatusText.text = "Update check failed: ${result.exceptionOrNull()?.message}"
+                return@launch
+            }
+            val (latestCode, url) = pair
+            if (latestCode > currentCode && url.isNotBlank()) {
+                binding.updateStatusText.text = "New build #$latestCode available! Opening download page..."
+                startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)))
+            } else {
+                binding.updateStatusText.text = "You are on the latest build (#$currentCode)."
+            }
+        }
     }
 
     private fun refreshSummary() {
