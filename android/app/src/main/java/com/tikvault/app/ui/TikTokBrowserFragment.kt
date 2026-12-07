@@ -250,6 +250,20 @@ class TikTokBrowserFragment : Fragment() {
         Toast.makeText(requireContext(), "Cleared accumulated links.", Toast.LENGTH_SHORT).show()
     }
 
+    override fun onPause() {
+        if (_binding != null) {
+            binding.tiktokWebView.onPause()
+        }
+        super.onPause()
+    }
+
+    override fun onResume() {
+        super.onResume()
+        if (_binding != null) {
+            binding.tiktokWebView.onResume()
+        }
+    }
+
     override fun onDestroyView() {
         autoScrolling = false
         handler.removeCallbacks(scrollRunnable)

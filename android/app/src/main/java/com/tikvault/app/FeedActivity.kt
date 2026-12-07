@@ -270,6 +270,11 @@ class FeedActivity : AppCompatActivity() {
 
     override fun onPause() {
         saveCurrentPosition()
+        seekHandler.removeCallbacks(seekRunnable)
+        if (this::player.isInitialized) {
+            player.playWhenReady = false
+            player.pause()
+        }
         super.onPause()
     }
 

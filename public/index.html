@@ -1,4 +1,4 @@
-﻿<!DOCTYPE html>
+<!DOCTYPE html>
 <html lang="en">
 <head>
   <meta charset="UTF-8" />
@@ -2847,6 +2847,19 @@
       window.history.replaceState({}, "", "/");
       runFetch();
     }
+
+    function pauseAllPlayingMedia() {
+      document.querySelectorAll("video, audio").forEach((el) => {
+        try {
+          if (!el.paused) el.pause();
+        } catch {}
+      });
+    }
+
+    document.addEventListener("visibilitychange", () => {
+      if (document.hidden) pauseAllPlayingMedia();
+    });
+    window.addEventListener("pagehide", pauseAllPlayingMedia);
 
     updateLibBadge();
   </script>
