@@ -30,6 +30,7 @@ import com.tikvault.app.databinding.ActivityFeedBinding
 import com.tikvault.app.databinding.DialogProfileBinding
 import com.tikvault.app.databinding.ItemFeedSlideBinding
 import com.tikvault.app.ui.AvatarViewer
+import java.io.File
 import kotlin.random.Random
 
 class FeedActivity : AppCompatActivity() {
@@ -164,35 +165,35 @@ class FeedActivity : AppCompatActivity() {
         }
         val isPhoto = item.quality == "PHOTO" || file.extension.equals("jpg", true) || file.extension.equals("jpeg", true) || file.extension.equals("png", true)
 
-        holder?.let {
+        holder?.let { vh ->
             if (isPhoto) {
-                it.binding.playerView.player = null
-                it.binding.playerView.visibility = View.GONE
-                it.binding.feedPhotoView.visibility = View.VISIBLE
-                it.binding.feedSeekBar.visibility = View.GONE
+                vh.binding.playerView.player = null
+                vh.binding.playerView.visibility = View.GONE
+                vh.binding.feedPhotoView.visibility = View.VISIBLE
+                vh.binding.feedSeekBar.visibility = View.GONE
                 val slides = (listOf(file) + item.extraImages.map { name -> File(repo.videosDir, name) })
                     .filter { f -> f.exists() && f.length() > 0L }
                 var slideIdx = 0
-                it.binding.feedPhotoView.load(slides.firstOrNull() ?: file)
+                vh.binding.feedPhotoView.load(slides.firstOrNull() ?: file)
                 if (slides.size > 1) {
                     binding.feedCounterText.text = "${position + 1} / ${items.size} • 1/${slides.size}"
-                    it.binding.feedPhotoView.setOnClickListener {
+                    vh.binding.feedPhotoView.setOnClickListener {
                         slideIdx = (slideIdx + 1) % slides.size
-                        holder.binding.feedPhotoView.load(slides[slideIdx])
+                        vh.binding.feedPhotoView.load(slides[slideIdx])
                         binding.feedCounterText.text = "${position + 1} / ${items.size} • ${slideIdx + 1}/${slides.size}"
                     }
                 } else {
-                    it.binding.feedPhotoView.setOnClickListener(null)
+                    vh.binding.feedPhotoView.setOnClickListener(null)
                 }
             } else {
-                it.binding.feedPhotoView.setOnClickListener(null)
-                it.binding.feedPhotoView.visibility = View.GONE
-                it.binding.playerView.visibility = View.VISIBLE
-                it.binding.feedSeekBar.visibility = View.VISIBLE
-                it.binding.playerView.player = player
+                vh.binding.feedPhotoView.setOnClickListener(null)
+                vh.binding.feedPhotoView.visibility = View.GONE
+                vh.binding.playerView.visibility = View.VISIBLE
+                vh.binding.feedSeekBar.visibility = View.VISIBLE
+                vh.binding.playerView.player = player
             }
-            it.binding.pauseIndicator.visibility = View.GONE
-            it.binding.feedCaptionText.visibility = View.GONE
+            vh.binding.pauseIndicator.visibility = View.GONE
+            vh.binding.feedCaptionText.visibility = View.GONE
         }
 
         if (isPhoto) {
