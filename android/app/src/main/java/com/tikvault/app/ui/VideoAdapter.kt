@@ -26,7 +26,6 @@ class VideoAdapter(
     private val onPlayOrRestore: (Int, VideoItem) -> Unit,
     private val onFav: (VideoItem) -> Unit,
     private val onDelete: (VideoItem) -> Unit,
-    private val onShare: (VideoItem) -> Unit,
     private val onProfile: (VideoItem) -> Unit,
     private val onAvatar: (VideoItem) -> Unit,
     private val onSelectionChanged: (Int) -> Unit = {},
@@ -146,7 +145,6 @@ class VideoAdapter(
             if (selectionMode) toggleSelection(item) else onPlayOrRestore(position, item)
         }
         b.cardFavBtn.setOnClickListener { onFav(item) }
-        b.cardShareBtn.setOnClickListener { onShare(item) }
         b.cardDeleteBtn.setOnClickListener { onDelete(item) }
         b.cardThumb.setOnClickListener { handleCardClick(position, item) }
         b.root.setOnClickListener { handleCardClick(position, item) }
@@ -179,7 +177,6 @@ class VideoAdapter(
             if (selectionMode) toggleSelection(item) else onPlayOrRestore(position, item)
         }
         b.cardFavBtn.setOnClickListener { onFav(item) }
-        b.cardShareBtn.setOnClickListener { onShare(item) }
         b.cardDeleteBtn.setOnClickListener { onDelete(item) }
         b.cardThumb.setOnClickListener { handleCardClick(position, item) }
         b.root.setOnClickListener { handleCardClick(position, item) }

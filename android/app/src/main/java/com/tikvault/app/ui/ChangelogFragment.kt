@@ -25,7 +25,11 @@ class ChangelogFragment : Fragment() {
         """.trimIndent()
 
         binding.changelogText.text = """
-            v1.2.1 (Latest)
+            v1.2.2 (Latest)
+            • Simplified Watch Feed top bar: removed Shuffle, Auto, Sound, and Delete buttons; added Random: ON/OFF toggle to scroll & play videos in random order.
+            • Removed Share button from Saved Library cards for a cleaner UI.
+
+            v1.2.1
             • Clean Watch Feed: Moved top & bottom controls outside the video frame so zero buttons or text block the video on Oppo Find X6.
             • Added PHOTO slide viewer inside Watch Feed.
             • Renamed Info tab to Changelog with Roadmap & Version History cards matching the web app.

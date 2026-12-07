@@ -46,10 +46,10 @@ class FeedActivity : AppCompatActivity() {
     private lateinit var player: ExoPlayer
     private lateinit var prefs: SharedPreferences
     private lateinit var adapter: FeedAdapter
+    private var originalItems: List<VideoItem> = emptyList()
     private var items: MutableList<VideoItem> = mutableListOf()
     private var currentIdx = 0
-    private var isMuted = false
-    private var autoNext = false
+    private var randomMode = false
     private var lastPositionSaveMs = 0L
     private val seekHandler = Handler(Looper.getMainLooper())
     private var currentHolder: FeedAdapter.SlideVH? = null
@@ -88,21 +88,16 @@ class FeedActivity : AppCompatActivity() {
         repo = VaultRepository(filesDir)
         val ids = intent.getStringArrayListExtra(EXTRA_IDS).orEmpty()
         val allActive = repo.listActive().associateBy { it.id }
-        items = ids.mapNotNull { allActive[it] }.toMutableList()
+        originalItems = ids.mapNotNull { allActive[it] }
+        items = originalItems.toMutableList()
         if (items.isEmpty()) {
             finish()
             return
         }
 
         player = ExoPlayer.Builder(this).build().apply {
-            repeatMode = Player.REPEAT_MODE_OFF
+            repeatMode = Player.REPEAT_MODE_ONE
         }
-
-        player.addListener(object : Player.Listener {
-            override fun onPlaybackStateChanged(playbackState: Int) {
-                if (playbackState == Player.STATE_ENDED) handlePlaybackEnded()
-            }
-        })
 
         val startIdx = intent.getIntExtra(EXTRA_START_INDEX, 0).coerceIn(0, items.lastIndex)
         adapter = FeedAdapter()
@@ -119,50 +114,15 @@ class FeedActivity : AppCompatActivity() {
 
         binding.feedCloseBtn.setOnClickListener { finish() }
 
-        binding.feedMuteBtn.setOnClickListener {
-            isMuted = !isMuted
-            player.volume = if (isMuted) 0f else 1f
-            binding.feedMuteBtn.text = if (isMuted) "Sound: OFF" else "Sound: ON"
-        }
-
-        binding.feedShuffleBtn.setOnClickListener { shuffleItems() }
-
-        binding.feedAutoBtn.alpha = 0.6f
-        binding.feedAutoBtn.setOnClickListener {
-            autoNext = !autoNext
-            binding.feedAutoBtn.text = if (autoNext) "Auto: ON" else "Auto: OFF"
-            applyAutoNextMode()
-            binding.feedAutoBtn.alpha = if (autoNext) 1.0f else 0.6f
-        }
+        binding.feedRandomBtn.alpha = 0.6f
+        binding.feedRandomBtn.setOnClickListener { toggleRandomMode() }
 
         binding.feedLikeBtn.setOnClickListener {
             val item = items.getOrNull(currentIdx) ?: return@setOnClickListener
             val fav = repo.toggleFavorite(item.id)
             items[currentIdx] = item.copy(favorite = fav)
+            originalItems = originalItems.map { if (it.id == item.id) it.copy(favorite = fav) else it }
             updateTopLike(fav)
-        }
-
-        binding.feedDeleteBtn.setOnClickListener {
-            val item = items.getOrNull(currentIdx) ?: return@setOnClickListener
-            AlertDialog.Builder(this)
-                .setTitle("Move to Trash?")
-                .setMessage("Move ${item.author} video to Trash? (Auto-deletes after 7 days)")
-                .setPositiveButton("Move") { _, _ ->
-                    saveCurrentPosition()
-                    repo.softDelete(item.id)
-                    prefs.edit().remove(positionKey(item.id)).apply()
-                    items.removeAt(currentIdx)
-                    if (items.isEmpty()) {
-                        finish()
-                    } else {
-                        adapter.notifyDataSetChanged()
-                        val nextIdx = currentIdx.coerceAtMost(items.lastIndex)
-                        binding.feedPager.setCurrentItem(nextIdx, false)
-                        playAt(nextIdx)
-                    }
-                }
-                .setNegativeButton("Cancel", null)
-                .show()
         }
 
         binding.feedPager.post { playAt(startIdx) }
@@ -211,50 +171,42 @@ class FeedActivity : AppCompatActivity() {
         if (resumeMs > 0L) {
             player.seekTo(resumeMs)
         }
-        player.volume = if (isMuted) 0f else 1f
-        player.repeatMode = if (autoNext) Player.REPEAT_MODE_OFF else Player.REPEAT_MODE_ONE
+        player.volume = 1f
+        player.repeatMode = Player.REPEAT_MODE_ONE
         player.playWhenReady = true
         lastPositionSaveMs = System.currentTimeMillis()
         seekHandler.removeCallbacks(seekRunnable)
         seekHandler.post(seekRunnable)
     }
 
-    private fun shuffleItems() {
+    private fun toggleRandomMode() {
+        randomMode = !randomMode
+        binding.feedRandomBtn.text = if (randomMode) "Random: ON" else "Random: OFF"
+        binding.feedRandomBtn.alpha = if (randomMode) 1.0f else 0.6f
         if (items.size < 2) return
+
         saveCurrentPosition()
         val currentId = items.getOrNull(currentIdx)?.id
-
-        for (i in items.lastIndex downTo 1) {
-            val j = Random.nextInt(i + 1)
-            val tmp = items[i]
-            items[i] = items[j]
-            items[j] = tmp
-        }
-        adapter.notifyDataSetChanged()
-
-        val newIdx = currentId?.let { id -> items.indexOfFirst { it.id == id } }
-            ?.takeIf { it >= 0 }
-            ?: 0
-        currentIdx = newIdx
-        binding.feedPager.setCurrentItem(newIdx, false)
-        playAt(newIdx)
-        Toast.makeText(this, "Feed shuffled", Toast.LENGTH_SHORT).show()
-    }
-
-    private fun applyAutoNextMode() {
-        if (!this::player.isInitialized) return
-        player.repeatMode = if (autoNext) Player.REPEAT_MODE_OFF else Player.REPEAT_MODE_ONE
-    }
-
-    private fun handlePlaybackEnded() {
-        val item = items.getOrNull(currentIdx)
-        if (autoNext && currentIdx < items.lastIndex) {
-            resetSavedPosition(item)
-            binding.feedPager.setCurrentItem(currentIdx + 1, false)
+        if (randomMode) {
+            val shuffled = originalItems.toMutableList()
+            for (i in shuffled.lastIndex downTo 1) {
+                val j = Random.nextInt(i + 1)
+                val tmp = shuffled[i]
+                shuffled[i] = shuffled[j]
+                shuffled[j] = tmp
+            }
+            items = shuffled
+            adapter.notifyDataSetChanged()
+            binding.feedPager.setCurrentItem(0, false)
+            playAt(0)
+            Toast.makeText(this, "Random order ON", Toast.LENGTH_SHORT).show()
         } else {
-            resetSavedPosition(item)
-            player.seekTo(0L)
-            player.play()
+            items = originalItems.toMutableList()
+            adapter.notifyDataSetChanged()
+            val newIdx = currentId?.let { id -> items.indexOfFirst { it.id == id } }?.takeIf { it >= 0 } ?: 0
+            binding.feedPager.setCurrentItem(newIdx, false)
+            playAt(newIdx)
+            Toast.makeText(this, "Normal order", Toast.LENGTH_SHORT).show()
         }
     }
 

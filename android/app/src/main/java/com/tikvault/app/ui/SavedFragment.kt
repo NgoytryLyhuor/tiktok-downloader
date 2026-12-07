@@ -10,7 +10,6 @@ import android.view.View
 import android.view.ViewGroup
 import android.widget.Toast
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.core.content.FileProvider
 import androidx.fragment.app.Fragment
 import androidx.lifecycle.lifecycleScope
 import androidx.recyclerview.widget.GridLayoutManager
@@ -158,7 +157,6 @@ class SavedFragment : Fragment() {
                         .show()
                 }
             },
-            onShare = { item -> shareItem(item) },
             onProfile = { item -> showProfilePopup(item) },
             onAvatar = { item ->
                 AvatarViewer.show(requireContext(), repo.avatarFile(item), item.nickname, item.author)
@@ -404,37 +402,6 @@ class SavedFragment : Fragment() {
         pendingExportLines = lines
         val dateStr = SimpleDateFormat("yyyy-MM-dd", Locale.US).format(Date())
         exportLauncher.launch("tikvault_links_$dateStr.txt")
-    }
-
-    private fun shareItem(item: VideoItem) {
-        val context = requireContext()
-        viewLifecycleOwner.lifecycleScope.launch {
-            val file = withContext(Dispatchers.IO) {
-                runCatching {
-                    repo.videoFile(item).takeIf { it.exists() && it.length() > 0L }
-                }.getOrNull()
-            }
-            if (file == null) {
-                Toast.makeText(context, "Local file not found for sharing.", Toast.LENGTH_SHORT).show()
-                return@launch
-            }
-            val mime = if (item.quality.equals("PHOTO", true)) "image/jpeg" else "video/mp4"
-            val uri = runCatching {
-                FileProvider.getUriForFile(context, "${context.packageName}.fileprovider", file)
-            }.getOrNull()
-            if (uri == null) {
-                Toast.makeText(context, "Could not share this file.", Toast.LENGTH_SHORT).show()
-                return@launch
-            }
-            val share = Intent(Intent.ACTION_SEND).apply {
-                type = mime
-                putExtra(Intent.EXTRA_STREAM, uri)
-                addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
-            }
-            if (isAdded) {
-                activity?.startActivity(Intent.createChooser(share, "Share video"))
-            }
-        }
     }
 
     private fun openFeed(startIdx: Int) {
