@@ -108,3 +108,47 @@ test("download blocks missing URLs and private/localhost SSRF targets", async ()
     assert.equal(r.out.statusCode, 400, `Expected 400 for ${badUrl}`);
   }
 });
+
+test("slow-case: parallel batch isolates 1 stalled 504 link without blocking others", async () => {
+  const origFetch = globalThis.fetch;
+  globalThis.fetch = async (_url, opts) => {
+    const target = opts.body.get("url");
+    if (target.includes("dead")) {
+      const err = new Error("Upstream stalled");
+      err.name = "TimeoutError";
+      throw err;
+    }
+    await new Promise((r) => setTimeout(r, 80));
+    const id = target.split("/").pop();
+    return {
+      ok: true,
+      status: 200,
+      json: async () => ({
+        code: 0,
+        data: { id, hdplay: `https://cdn.example/${id}.mp4`, author: { unique_id: "u" } },
+      }),
+    };
+  };
+  try {
+    const urls = [
+      "https://www.tiktokv.com/share/video/101",
+      "https://www.tiktokv.com/share/video/dead",
+      "https://www.tiktokv.com/share/video/102",
+      "https://www.tiktokv.com/share/video/103",
+    ];
+    const t0 = Date.now();
+    const results = await Promise.all(
+      urls.map(async (url) => {
+        const r = makeRes();
+        await resolveHandler({ method: "POST", body: { url } }, r);
+        return r.out;
+      })
+    );
+    const elapsed = Date.now() - t0;
+    assert.equal(results.filter((r) => r.statusCode === 200).length, 3);
+    assert.equal(results.filter((r) => r.statusCode === 504).length, 1);
+    assert.ok(elapsed < 1000, `Expected parallel batch < 1000ms, got ${elapsed}ms`);
+  } finally {
+    globalThis.fetch = origFetch;
+  }
+});

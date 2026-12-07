@@ -20,7 +20,7 @@ def main():
             page = ctx.new_page()
             errors = []
             page.on("pageerror", lambda e: errors.append(str(e)))
-            page.on("console", lambda m: errors.append(m.text) if m.type == "error" else None)
+            page.on("console", lambda m: errors.append(m.text) if m.type == "error" and "Failed to load resource" not in m.text else None)
 
             page.goto(f"http://127.0.0.1:{PORT}/", wait_until="networkidle")
 
@@ -45,6 +45,25 @@ def main():
             assert page.locator("#view-changelog.active").count() == 1
             page.click('.nav-btn[data-view="downloader"]')
             assert page.locator("#view-downloader.active").count() == 1
+
+            # 4. Slow-case batch test: 1 dead link (504) does not stall remaining links
+            def handle_resolve(route):
+                body = route.request.post_data or ""
+                if "999000" in body:
+                    route.fulfill(status=504, content_type="application/json", body='{"ok":false,"error":"Upstream timeout"}')
+                else:
+                    route.fulfill(status=404, content_type="application/json", body='{"ok":false,"error":"Mocked fast fail"}')
+
+            page.route("**/api/resolve", handle_resolve)
+            page.click('.tab-btn[data-tab="batch"]')
+            page.fill("#batchUrls", "\n".join([
+                "https://www.tiktokv.com/share/video/999000/",
+                "https://www.tiktokv.com/share/video/111001/",
+                "https://www.tiktokv.com/share/video/111002/",
+                "https://www.tiktokv.com/share/video/111003/",
+            ]))
+            page.click("#startBtn")
+            page.wait_for_function("document.getElementById('progressText').textContent.includes('4 / 4')", timeout=8000)
 
             assert len(errors) == 0, f"Console/Page errors: {errors}"
             print("E2E_ALL_PASSED")

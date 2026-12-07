@@ -16,11 +16,19 @@ class TransientNetworkException(message: String, cause: Throwable? = null) : IOE
 data class DownloadResult(val success: Boolean, val transient: Boolean = false)
 
 object TikTokApi {
+    private val pool = okhttp3.ConnectionPool(8, 5, TimeUnit.MINUTES)
+
+    private val apiClient = OkHttpClient.Builder()
+        .connectionPool(pool)
+        .connectTimeout(10, TimeUnit.SECONDS)
+        .readTimeout(15, TimeUnit.SECONDS)
+        .writeTimeout(15, TimeUnit.SECONDS)
+        .build()
+
     private val client = OkHttpClient.Builder()
+        .connectionPool(pool)
         .connectTimeout(15, TimeUnit.SECONDS)
         .readTimeout(30, TimeUnit.SECONDS)
-        .writeTimeout(15, TimeUnit.SECONDS)
-        .callTimeout(45, TimeUnit.SECONDS)
         .build()
 
     fun resolveVideo(url: String): Result<ResolvedTikTok> {
@@ -39,7 +47,7 @@ object TikTokApi {
                         .header("User-Agent", "Mozilla/5.0 (Linux; Android 14) AppleWebKit/537.36")
                         .build()
 
-                    client.newCall(req).execute().use { res ->
+                    apiClient.newCall(req).execute().use { res ->
                         if (!res.isSuccessful) {
                             if (isTransientHttpCode(res.code)) {
                                 throw TransientNetworkException("HTTP ${res.code}")

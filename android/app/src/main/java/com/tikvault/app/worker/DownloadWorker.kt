@@ -14,7 +14,15 @@ import com.tikvault.app.data.LinkExtractor
 import com.tikvault.app.data.TikTokApi
 import com.tikvault.app.data.VaultRepository
 import com.tikvault.app.data.VideoItem
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.Semaphore
+import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.sync.withPermit
 import java.io.File
 
 class DownloadWorker(
@@ -57,139 +65,152 @@ class DownloadWorker(
         val repo = VaultRepository(applicationContext.filesDir)
         val savedIds = repo.getActiveIdSet().toMutableSet()
 
+        val stateMutex = Mutex()
+        val resolveMutex = Mutex()
+        var lastResolveAtMs = 0L
         var done = 0
         var saved = 0
         var skipped = 0
         var failed = 0
-        var transientFailure = false
-        var keepQueueFileForRetry = false
         val failedUrls = mutableListOf<String>()
 
         try {
-            runCatching { setForeground(createForegroundInfo(0, urls.size, "Starting download...")) }
+            setForeground(createForegroundInfo(0, urls.size, "Starting fast parallel download..."))
 
-            for (url in urls) {
-                if (isStopped) break
+            val concurrency = Semaphore(3)
+            coroutineScope {
+                urls.map { url ->
+                    async(Dispatchers.IO) {
+                        concurrency.withPermit {
+                            if (isStopped) return@withPermit
 
-                val urlId = LinkExtractor.extractVideoId(url)
-                if (urlId != null && savedIds.contains(urlId)) {
-                    skipped++
-                    done++
-                    reportProgress(done, urls.size, saved, skipped, failed, "Skipped duplicate")
-                    continue
-                }
+                            val urlId = LinkExtractor.extractVideoId(url)
+                            val alreadySavedByUrl = stateMutex.withLock {
+                                urlId != null && savedIds.contains(urlId)
+                            }
+                            if (alreadySavedByUrl) {
+                                stateMutex.withLock {
+                                    skipped++
+                                    done++
+                                    reportProgress(done, urls.size, saved, skipped, failed, "Skipped duplicate")
+                                }
+                                return@withPermit
+                            }
 
-                runCatching { setForeground(createForegroundInfo(done, urls.size, "Fetching ${done + 1}/${urls.size}...")) }
+                            // Pace tikwm API resolves gently while keeping MP4 downloads concurrent.
+                            resolveMutex.withLock {
+                                val waitMs = 250L - (System.currentTimeMillis() - lastResolveAtMs)
+                                if (waitMs > 0L) delay(waitMs)
+                                lastResolveAtMs = System.currentTimeMillis()
+                            }
 
-                val resolveResult = TikTokApi.resolveVideo(url)
-                val resolved = resolveResult.getOrNull()
-                if (resolved == null) {
-                    failed++
-                    done++
-                    failedUrls.add(url)
-                    if (TikTokApi.isTransientFailure(resolveResult.exceptionOrNull())) {
-                        transientFailure = true
-                    }
-                    reportProgress(done, urls.size, saved, skipped, failed, "Failed: $url")
-                    continue
-                }
+                            val resolveResult = TikTokApi.resolveVideo(url)
+                            val resolved = resolveResult.getOrNull()
+                            if (resolved == null) {
+                                stateMutex.withLock {
+                                    failed++
+                                    done++
+                                    failedUrls.add(url)
+                                    reportProgress(done, urls.size, saved, skipped, failed, "Failed: $url")
+                                }
+                                return@withPermit
+                            }
 
-                if (savedIds.contains(resolved.id)) {
-                    skipped++
-                    done++
-                    reportProgress(done, urls.size, saved, skipped, failed, "Skipped duplicate")
-                    continue
-                }
+                            val duplicateByResolvedId = stateMutex.withLock {
+                                if (savedIds.contains(resolved.id)) {
+                                    skipped++
+                                    done++
+                                    reportProgress(done, urls.size, saved, skipped, failed, "Skipped duplicate")
+                                    true
+                                } else {
+                                    savedIds.add(resolved.id)
+                                    false
+                                }
+                            }
+                            if (duplicateByResolvedId) return@withPermit
 
-                val videoFile = File(repo.videosDir, resolved.filename)
-                val download = TikTokApi.downloadToFileDetailed(resolved.videoUrl, videoFile)
-                if (!download.success) {
-                    videoFile.delete()
-                    failed++
-                    done++
-                    failedUrls.add(url)
-                    if (download.transient) transientFailure = true
-                    reportProgress(done, urls.size, saved, skipped, failed, "Download failed")
-                    continue
-                }
+                            val videoFile = File(repo.videosDir, resolved.filename)
+                            val download = TikTokApi.downloadToFileDetailed(resolved.videoUrl, videoFile)
+                            if (!download.success) {
+                                videoFile.delete()
+                                stateMutex.withLock {
+                                    savedIds.remove(resolved.id)
+                                    failed++
+                                    done++
+                                    failedUrls.add(url)
+                                    reportProgress(done, urls.size, saved, skipped, failed, "Download failed")
+                                }
+                                return@withPermit
+                            }
 
-                val avatarName = avatarNameFor(resolved.author)
-                var avatarFileName: String? = null
-                if (resolved.avatarUrl.isNotBlank()) {
-                    val avDest = File(repo.avatarsDir, avatarName)
-                    if (avDest.exists() && avDest.length() > 0L) {
-                        // Reuse the author-based avatar (deduped across videos from the same author).
-                        avatarFileName = avatarName
-                    } else if (TikTokApi.downloadToFile(resolved.avatarUrl, avDest)) {
-                        avatarFileName = avatarName
-                    } else {
-                        avDest.delete()
-                    }
-                }
+                            val avatarName = avatarNameFor(resolved.author)
+                            var avatarFileName: String? = null
+                            if (resolved.avatarUrl.isNotBlank()) {
+                                val avDest = File(repo.avatarsDir, avatarName)
+                                if (avDest.exists() && avDest.length() > 0L) {
+                                    avatarFileName = avatarName
+                                } else if (TikTokApi.downloadToFile(resolved.avatarUrl, avDest)) {
+                                    avatarFileName = avatarName
+                                } else {
+                                    avDest.delete()
+                                }
+                            }
 
-                val extraImageFiles = mutableListOf<String>()
-                if (resolved.images.size > 1) {
-                    val base = resolved.filename.substringBeforeLast(".")
-                    resolved.images.drop(1).forEachIndexed { idx, imgUrl ->
-                        val slideName = "${base}_slide_${idx + 1}.jpg"
-                        val slideDest = File(repo.videosDir, slideName)
-                        if (TikTokApi.downloadToFile(imgUrl, slideDest)) {
-                            extraImageFiles.add(slideName)
-                        } else {
-                            slideDest.delete()
+                            val extraImageFiles = mutableListOf<String>()
+                            if (resolved.images.size > 1) {
+                                val base = resolved.filename.substringBeforeLast(".")
+                                resolved.images.drop(1).forEachIndexed { idx, imgUrl ->
+                                    val slideName = "${base}_slide_${idx + 1}.jpg"
+                                    val slideDest = File(repo.videosDir, slideName)
+                                    if (TikTokApi.downloadToFile(imgUrl, slideDest)) {
+                                        extraImageFiles.add(slideName)
+                                    } else {
+                                        slideDest.delete()
+                                    }
+                                }
+                            }
+
+                            repo.upsertVideo(
+                                VideoItem(
+                                    id = resolved.id,
+                                    author = resolved.author,
+                                    nickname = resolved.nickname,
+                                    title = resolved.title,
+                                    quality = resolved.quality,
+                                    filename = resolved.filename,
+                                    avatarFile = avatarFileName,
+                                    sourceUrl = resolved.sourceUrl,
+                                    sizeBytes = videoFile.length(),
+                                    cover = resolved.cover,
+                                    avatarUrl = resolved.avatarUrl,
+                                    watermarked = resolved.watermarked,
+                                    extraImages = extraImageFiles
+                                )
+                            )
+
+                            val progressSnapshot = stateMutex.withLock {
+                                saved++
+                                done++
+                                val chunkSize = 50
+                                val chunkTotal = ((urls.size + chunkSize - 1) / chunkSize).coerceAtLeast(1)
+                                val chunkNum = ((done - 1) / chunkSize) + 1
+                                val label = if (urls.size > chunkSize) {
+                                    "Chunk $chunkNum/$chunkTotal • Saved ${resolved.author}"
+                                } else {
+                                    "Saved ${resolved.author}"
+                                }
+                                reportProgress(done, urls.size, saved, skipped, failed, label)
+                                Triple(done, label, done % 3 == 0 || done == urls.size)
+                            }
+                            if (progressSnapshot.third) {
+                                setForeground(createForegroundInfo(progressSnapshot.first, urls.size, progressSnapshot.second))
+                            }
                         }
                     }
-                }
-
-                repo.upsertVideo(
-                    VideoItem(
-                        id = resolved.id,
-                        author = resolved.author,
-                        nickname = resolved.nickname,
-                        title = resolved.title,
-                        quality = resolved.quality,
-                        filename = resolved.filename,
-                        avatarFile = avatarFileName,
-                        sourceUrl = resolved.sourceUrl,
-                        sizeBytes = videoFile.length(),
-                        cover = resolved.cover,
-                        avatarUrl = resolved.avatarUrl,
-                        watermarked = resolved.watermarked,
-                        extraImages = extraImageFiles
-                    )
-                )
-                savedIds.add(resolved.id)
-                saved++
-                done++
-                val chunkSize = 50
-                val chunkTotal = ((urls.size + chunkSize - 1) / chunkSize).coerceAtLeast(1)
-                val chunkNum = ((done - 1) / chunkSize) + 1
-                val label = if (urls.size > chunkSize) {
-                    "Chunk $chunkNum/$chunkTotal • Saved ${resolved.author}"
-                } else {
-                    "Saved ${resolved.author}"
-                }
-                reportProgress(done, urls.size, saved, skipped, failed, label)
-                if (urls.size > 5 && done < urls.size && !isStopped) {
-                    delay(if (done % chunkSize == 0) 1500L else 350L)
-                }
+                }.awaitAll()
             }
 
             val cancelled = isStopped
-            val willRetry = transientFailure && !cancelled && saved == 0 && skipped == 0 && urls.size <= 5 && runAttemptCount < MAX_ATTEMPTS - 1
-            if (willRetry) {
-                keepQueueFileForRetry = true
-                reportProgress(
-                    done,
-                    urls.size,
-                    saved,
-                    skipped,
-                    failed,
-                    "Retrying (${runAttemptCount + 2}/$MAX_ATTEMPTS)..."
-                )
-                return Result.retry()
-            }
-
             val failedFile = writeFailedFile(failedUrls)
             val current = when {
                 cancelled -> "Cancelled: $saved saved, $skipped skipped, $failed failed"
@@ -208,7 +229,7 @@ class DownloadWorker(
                 )
             )
         } finally {
-            if (!keepQueueFileForRetry) queueFile?.delete()
+            queueFile?.delete()
         }
     }
 

@@ -96,4 +96,26 @@ class VaultRepositoryTest {
         assertTrue(repo2.videoFile(items[0]).exists())
         assertTrue(repo2.avatarFile(items[0])?.exists() == true)
     }
+
+    @Test
+    fun batchUpsert100Items_completesQuicklyAndDeduplicates() {
+        val repo = VaultRepository(tempFolder.newFolder("batch100"))
+        val t0 = System.currentTimeMillis()
+        for (i in 1..100) {
+            repo.upsertVideo(
+                VideoItem(
+                    id = "vid_$i",
+                    author = "@user",
+                    nickname = "User",
+                    title = "Video $i",
+                    filename = "user_$i.mp4",
+                    sizeBytes = 1024L
+                )
+            )
+        }
+        val elapsedMs = System.currentTimeMillis() - t0
+        val ids = repo.getActiveIdSet()
+        assertEquals(100, ids.size)
+        assertTrue("Expected 100 upserts < 5000ms, got ${elapsedMs}ms", elapsedMs < 5000L)
+    }
 }

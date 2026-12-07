@@ -1705,22 +1705,27 @@
 
       try {
         const savedIds = await getSavedIdSet();
-        for (let i = startIndex; i < links.length; i++) {
-          if (batch.controller.signal.aborted) break;
+        let nextIdx = startIndex;
+        let completedCount = startIndex;
+        let resolveChain = Promise.resolve();
+        const paceResolve = () => {
+          const p = resolveChain.then(() => new Promise((r) => setTimeout(r, 250)));
+          resolveChain = p.catch(() => {});
+          return p;
+        };
+
+        async function processItem(i) {
           const url = links[i];
           const urlVidId = extractVideoIdFromUrl(url);
           if (urlVidId && savedIds.has(urlVidId)) {
             renderCard(i, url, { status: "skipped" });
             if (!batch.skipped.includes(url)) batch.skipped.push(url);
-            batch.index = i + 1;
-            persistBatchState(batch);
-            updateProgress(batch.index);
-            updateBatchPanel(batch, true);
-            continue;
+            return;
           }
 
           renderCard(i, url, { status: "loading" });
           try {
+            if (links.length > 5) await paceResolve();
             let res;
             for (let attempt = 0; attempt < 2; attempt++) {
               res = await fetch("/api/resolve", {
@@ -1733,11 +1738,7 @@
               await new Promise((r) => setTimeout(r, 1200));
             }
             const data = await res.json();
-            if (links.length > 5 && i < links.length - 1 && !batch.controller.signal.aborted) {
-              const isChunkBoundary = (i + 1) % 50 === 0;
-              await new Promise((r) => setTimeout(r, isChunkBoundary ? 1500 : 250));
-            }
-            if (batch.controller.signal.aborted) break;
+            if (batch.controller.signal.aborted) return;
             if (data.ok) {
               if (data.quality === "PHOTO" && !/\.jpe?g$/i.test(data.filename || "")) {
                 data.filename = `${data.id || "photo"}.jpg`;
@@ -1747,14 +1748,15 @@
                 renderCard(i, url, { status: "skipped" });
                 if (!batch.skipped.includes(url)) batch.skipped.push(url);
               } else {
+                savedIds.add(String(data.id));
                 data._idx = i;
                 resolvedItems.push(data);
                 renderCard(i, url, { status: "ok", data, savedInApp: false });
                 const ok = await saveOneToApp(i, batch.controller.signal);
                 if (ok) {
-                  savedIds.add(String(data.id));
                   batch.done += 1;
                 } else {
+                  savedIds.delete(String(data.id));
                   if (!batch.failed.includes(url)) batch.failed.push(url);
                   renderCard(i, url, { status: "err", error: "Save failed" });
                 }
@@ -1764,15 +1766,25 @@
               if (!batch.failed.includes(url)) batch.failed.push(url);
             }
           } catch (err) {
-            if (batch.controller.signal.aborted || (err && err.name === "AbortError")) break;
+            if (batch.controller.signal.aborted || (err && err.name === "AbortError")) return;
             renderCard(i, url, { status: "err", error: "Network error" });
             if (!batch.failed.includes(url)) batch.failed.push(url);
           }
-          batch.index = i + 1;
-          persistBatchState(batch);
-          updateProgress(batch.index);
-          updateBatchPanel(batch, true);
         }
+
+        const workers = Array.from({ length: Math.min(3, Math.max(1, links.length - startIndex)) }, async () => {
+          while (!batch.controller.signal.aborted) {
+            const i = nextIdx++;
+            if (i >= links.length) break;
+            await processItem(i);
+            completedCount += 1;
+            batch.index = Math.max(batch.index, completedCount);
+            persistBatchState(batch);
+            updateProgress(completedCount);
+            updateBatchPanel(batch, true);
+          }
+        });
+        await Promise.all(workers);
       } finally {
         batch.running = false;
         if (!batch.controller.signal.aborted) batch.index = links.length;
