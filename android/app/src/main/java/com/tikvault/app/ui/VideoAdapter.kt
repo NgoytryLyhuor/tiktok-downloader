@@ -1,4 +1,4 @@
-﻿package com.tikvault.app.ui
+package com.tikvault.app.ui
 
 import android.graphics.Bitmap
 import android.media.MediaMetadataRetriever
@@ -131,11 +131,11 @@ class VideoAdapter(
         if (trashMode && item.deletedAt != null) {
             val msLeft = (item.deletedAt + VaultRepository.SEVEN_DAYS_MS) - System.currentTimeMillis()
             val daysLeft = max(1L, TimeUnit.MILLISECONDS.toDays(msLeft) + 1L)
-            b.cardMeta.text = "${daysLeft}d left ??${item.title}"
+            b.cardMeta.text = "${daysLeft}d left • ${item.title}"
             b.cardPrimaryBtn.text = "Restore"
             b.cardFavBtn.visibility = View.GONE
         } else {
-            b.cardMeta.text = "${item.quality} ??${sizeLabel(item.sizeBytes)} ??${item.title}"
+            b.cardMeta.text = "${item.quality} • ${sizeLabel(item.sizeBytes)} • ${item.title}"
             b.cardPrimaryBtn.text = "Play"
             b.cardFavBtn.visibility = View.VISIBLE
             b.cardFavBtn.alpha = if (item.favorite) 1.0f else 0.4f
@@ -165,11 +165,11 @@ class VideoAdapter(
             val msLeft = (item.deletedAt + VaultRepository.SEVEN_DAYS_MS) - System.currentTimeMillis()
             val daysLeft = max(1L, TimeUnit.MILLISECONDS.toDays(msLeft) + 1L)
             b.cardMeta.text = "${daysLeft}d left"
-            b.cardPrimaryBtn.text = "??
+            b.cardPrimaryBtn.text = "↺"
             b.cardFavBtn.visibility = View.GONE
         } else {
-            b.cardMeta.text = "${item.quality} ??${sizeLabel(item.sizeBytes)}"
-            b.cardPrimaryBtn.text = "??
+            b.cardMeta.text = "${item.quality} • ${sizeLabel(item.sizeBytes)}"
+            b.cardPrimaryBtn.text = "▶"
             b.cardFavBtn.visibility = View.VISIBLE
             b.cardFavBtn.alpha = if (item.favorite) 1.0f else 0.4f
         }
@@ -211,7 +211,7 @@ class VideoAdapter(
 
         val selected = selectedIds.contains(item.id)
         check.visibility = if (selectionMode) View.VISIBLE else View.GONE
-        check.text = if (selected) "?? else "??
+        check.text = if (selected) "✓" else ""
         root.alpha = if (selectionMode && !selected) 0.55f else 1.0f
 
         bindThumb(thumb, item)
@@ -302,4 +302,5 @@ class VideoAdapter(
     class ListVH(val binding: ItemVideoCardBinding) : RecyclerView.ViewHolder(binding.root)
     class GridVH(val binding: ItemVideoGridBinding) : RecyclerView.ViewHolder(binding.root)
 }
+
 

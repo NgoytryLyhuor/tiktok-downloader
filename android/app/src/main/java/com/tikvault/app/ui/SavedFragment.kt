@@ -1,4 +1,4 @@
-﻿package com.tikvault.app.ui
+package com.tikvault.app.ui
 
 import android.app.AlertDialog
 import android.content.Intent
