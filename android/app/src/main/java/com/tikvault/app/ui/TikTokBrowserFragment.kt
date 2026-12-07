@@ -1,4 +1,4 @@
-﻿package com.tikvault.app.ui
+package com.tikvault.app.ui
 
 import android.annotation.SuppressLint
 import android.os.Bundle
@@ -239,7 +239,7 @@ class TikTokBrowserFragment : Fragment() {
         binding.browserCountText.text = if (accumulatedLinks.isEmpty()) {
             "Open Liked/Videos tab, then Grab & Save"
         } else {
-            "Accumulated ${accumulatedLinks.size} link(s) ??hold to clear"
+            "Accumulated ${accumulatedLinks.size} link(s) • hold to clear"
         }
     }
 

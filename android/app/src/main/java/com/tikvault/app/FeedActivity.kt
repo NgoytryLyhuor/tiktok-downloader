@@ -1,4 +1,4 @@
-﻿package com.tikvault.app
+package com.tikvault.app
 
 import android.app.AlertDialog
 import android.content.SharedPreferences
