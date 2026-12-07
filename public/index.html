@@ -10,7 +10,7 @@
   <link rel="manifest" href="/manifest.webmanifest" />
   <link rel="icon" href="/icon.svg" type="image/svg+xml" />
   <link rel="apple-touch-icon" href="/icon.svg" />
-  <title>TikVault ??Private TikTok Downloader</title>
+  <title>TikVault — Private TikTok Downloader</title>
   <script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js" defer></script>
   <style>
     :root {
@@ -840,9 +840,9 @@
 <body>
   <div class="container">
     <header>
-      <div class="badge">PWA ??No Watermark ??Private Vault</div>
+      <div class="badge">PWA • No Watermark • Private Vault</div>
       <h1>TikVault Downloader</h1>
-      <p class="subtitle">Auto-saves HD TikToks inside this app ??never into your phone Gallery</p>
+      <p class="subtitle">Auto-saves HD TikToks inside this app — never into your phone Gallery</p>
     </header>
 
     <div id="installBanner" class="install-banner">
@@ -943,13 +943,13 @@
               <option value="author">Author</option>
               <option value="largest">Largest</option>
             </select>
-            <button id="favFilterBtn" class="btn btn-secondary btn-sm btn-fav" title="Favorites only">??/button>
+            <button id="favFilterBtn" class="btn btn-secondary btn-sm btn-fav" title="Favorites only">♥</button>
             <button id="trashFilterBtn" class="btn btn-secondary btn-sm" title="Recently Deleted (7 days)">Trash (<span id="trashCount">0</span>)</button>
           </div>
           <div id="bulkBar" class="bulk-bar">
             <span id="bulkCount" class="bulk-count">0 selected</span>
             <button id="bulkSelectAllBtn" class="btn btn-secondary btn-sm">Select all</button>
-            <button id="bulkFavBtn" class="btn btn-secondary btn-sm btn-fav">??Favorite</button>
+            <button id="bulkFavBtn" class="btn btn-secondary btn-sm btn-fav">♥ Favorite</button>
             <button id="bulkTrashBtn" class="btn btn-danger btn-sm">Move to Trash</button>
             <button id="bulkExportBtn" class="btn btn-cyan btn-sm">Export links .txt</button>
           </div>
@@ -963,8 +963,8 @@
       <div class="card">
         <strong style="font-size:14px;display:block;margin-bottom:8px;">Planned Next (Roadmap)</strong>
         <ul class="cl-list">
-          <li><strong>Background sync</strong> ??Keep downloading after the app is closed.</li>
-          <li><strong>Per-creator folders</strong> ??Group saved videos by creator.</li>
+          <li><strong>Background sync</strong> — Keep downloading after the app is closed.</li>
+          <li><strong>Per-creator folders</strong> — Group saved videos by creator.</li>
         </ul>
       </div>
 
@@ -1024,7 +1024,7 @@
           <div class="cl-ver"><span>v1.11</span><span class="folder-badge">0aa3178</span></div>
           <ul class="cl-list">
             <li>3x faster vertical feed scrolling with <code>짹3</code> video preloading.</li>
-            <li>Double-tap / double-click anywhere on a video to Like (<code>??/code>) with heart animation.</li>
+            <li>Double-tap / double-click anywhere on a video to Like (<code>♥</code>) with heart animation.</li>
             <li>Moved Like &amp; Delete buttons to the top bar so they don't block the video.</li>
           </ul>
         </div>
@@ -1075,7 +1075,7 @@
         <div class="cl-entry">
           <div class="cl-ver"><span>v1.4</span><span class="folder-badge">d6bde58</span></div>
           <ul class="cl-list">
-            <li>Added Android Share Target, auto-save on fetch, duplicate skipping, 4-digit numeric PIN keypad, Search, and Favorites (<code>??/code>).</li>
+            <li>Added Android Share Target, auto-save on fetch, duplicate skipping, 4-digit numeric PIN keypad, Search, and Favorites (<code>♥</code>).</li>
           </ul>
         </div>
 
@@ -1127,12 +1127,12 @@
 
   <!-- FULL-SCREEN CREATOR AVATAR VIEWER -->
   <div id="avatarLightbox" class="avatar-lightbox" role="dialog" aria-modal="true">
-    <button id="avatarLightboxClose" class="avatar-lightbox-close" aria-label="Close">??/button>
+    <button id="avatarLightboxClose" class="avatar-lightbox-close" aria-label="Close">✕</button>
     <img id="avatarLightboxImg" alt="Creator profile photo" />
     <div class="avatar-lightbox-caption">
       <strong id="avatarLightboxNick"></strong>
       <span id="avatarLightboxHandle"></span>
-      <span>Tap outside or ??to close</span>
+      <span>Tap outside or ✕ to close</span>
     </div>
   </div>
 
@@ -1143,8 +1143,8 @@
       <div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap;justify-content:flex-end;">
         <button id="feedShuffleBtn" class="btn btn-secondary btn-sm" title="Shuffle feed">Shuffle</button>
         <button id="feedAutoBtn" class="btn btn-secondary btn-sm" title="Auto-next">Auto-next: OFF</button>
-        <button id="feedLikeBtn" class="btn btn-secondary btn-sm btn-fav" title="Like">??/button>
-        <button id="feedDelBtn" class="btn btn-danger btn-sm" title="Delete">??/button>
+        <button id="feedLikeBtn" class="btn btn-secondary btn-sm btn-fav" title="Like">♥</button>
+        <button id="feedDelBtn" class="btn btn-danger btn-sm" title="Delete">✕</button>
         <button id="muteToggleBtn" class="btn btn-secondary btn-sm">Sound: ON</button>
         <button id="closeFeedBtn" class="btn btn-secondary btn-sm">Close</button>
       </div>
@@ -1187,7 +1187,7 @@
     const isIos = /iphone|ipad|ipod/i.test(navigator.userAgent);
     const isStandalone = window.matchMedia("(display-mode: standalone)").matches || navigator.standalone;
     if (isIos && !isStandalone) {
-      installText.textContent = "On iPhone: Share ??Add to Home Screen";
+      installText.textContent = "On iPhone: Share → Add to Home Screen";
       installBtn.style.display = "none";
       installBanner.classList.add("visible");
     }
@@ -1554,7 +1554,7 @@
             </div>
             <div class="item-title">${escapeHtml(d.title)}</div>
             ${getSdNote(d)}
-            <span class="status-pill ok" id="pill-${idx}">${state.savedInApp ? "Saved in App ?? : "Saving..."}</span>
+            <span class="status-pill ok" id="pill-${idx}">${state.savedInApp ? "Saved in App ✓" : "Saving..."}</span>
           </div>`;
       } else {
         card.innerHTML = `
@@ -2109,7 +2109,7 @@
     function spawnHeartPop(slide, x, y) {
       const heart = document.createElement("div");
       heart.className = "feed-heart-pop";
-      heart.textContent = "??;
+      heart.textContent = "♥";
       heart.style.left = `${x}px`;
       heart.style.top = `${y}px`;
       slide.appendChild(heart);
@@ -2541,8 +2541,8 @@
             <div class="item-actions">
               <button class="btn btn-cyan btn-sm" data-play>${item.quality === "PHOTO" ? "View" : "Play"}</button>
               <div class="item-actions-row">
-                <button class="btn btn-secondary btn-sm btn-fav ${item.favorite ? "active" : ""}" data-fav title="Favorite">??/button>
-                <button class="btn btn-danger btn-sm" data-del title="Move to Trash">??/button>
+                <button class="btn btn-secondary btn-sm btn-fav ${item.favorite ? "active" : ""}" data-fav title="Favorite">♥</button>
+                <button class="btn btn-danger btn-sm" data-del title="Move to Trash">✕</button>
               </div>
             </div>`;
           card.querySelector("[data-card-profile]").addEventListener("click", () => openProfilePopup(item));
@@ -2617,7 +2617,7 @@
       avatarSyncRunning = false;
       const { quota } = await getStorageUsage();
       const totalBlobBytes = allLibraryItems.reduce((sum, it) => sum + (it.blob ? it.blob.size : 0), 0);
-      storageInfo.textContent = `${allLibraryItems.length} video(s) ??${formatBytes(totalBlobBytes) || "0 KB"} used` +
+      storageInfo.textContent = `${allLibraryItems.length} video(s) • ${formatBytes(totalBlobBytes) || "0 KB"} used` +
         (quota ? ` (${formatBytes(quota)} quota)` : "");
     }
 
@@ -2625,7 +2625,7 @@
       const items = await updateLibBadge();
       const { quota } = await getStorageUsage();
       const totalBlobBytes = items.reduce((sum, it) => sum + (it.blob ? it.blob.size : 0), 0);
-      storageInfo.textContent = `${items.length} video(s) ??${formatBytes(totalBlobBytes) || "0 KB"} used` +
+      storageInfo.textContent = `${items.length} video(s) • ${formatBytes(totalBlobBytes) || "0 KB"} used` +
         (quota ? ` (${formatBytes(quota)} quota)` : "");
 
       applyLibraryFilters();

@@ -75,13 +75,14 @@ class FeedActivity : AppCompatActivity() {
         setContentView(binding.root)
 
         // OPPO Find X6 / edge-to-edge: keep controls clear of status bar + gesture area.
-        ViewCompat.setOnApplyWindowInsetsListener(binding.feedTopBar) { v, insets ->
+        ViewCompat.setOnApplyWindowInsetsListener(binding.root) { _, insets ->
             val bars = insets.getInsets(WindowInsetsCompat.Type.systemBars() or WindowInsetsCompat.Type.displayCutout())
-            val baseTop = (12 * resources.displayMetrics.density).toInt()
-            v.updatePadding(top = baseTop + bars.top)
+            val baseTop = (8 * resources.displayMetrics.density).toInt()
+            binding.feedTopBar.updatePadding(top = baseTop + bars.top)
+            binding.feedPager.updatePadding(bottom = bars.bottom)
             insets
         }
-        ViewCompat.requestApplyInsets(binding.feedTopBar)
+        ViewCompat.requestApplyInsets(binding.root)
 
         prefs = getSharedPreferences(PREFS_NAME, MODE_PRIVATE)
         repo = VaultRepository(filesDir)
@@ -178,13 +179,32 @@ class FeedActivity : AppCompatActivity() {
         currentHolder?.binding?.playerView?.player = null
         currentHolder = holder
 
+        val file = repo.videoFile(item)
+        val isPhoto = item.quality == "PHOTO" || file.extension.equals("jpg", true) || file.extension.equals("jpeg", true) || file.extension.equals("png", true)
+
         holder?.let {
-            it.binding.playerView.player = player
+            if (isPhoto) {
+                it.binding.playerView.player = null
+                it.binding.playerView.visibility = View.GONE
+                it.binding.feedPhotoView.visibility = View.VISIBLE
+                it.binding.feedSeekBar.visibility = View.GONE
+                it.binding.feedPhotoView.load(file)
+            } else {
+                it.binding.feedPhotoView.visibility = View.GONE
+                it.binding.playerView.visibility = View.VISIBLE
+                it.binding.feedSeekBar.visibility = View.VISIBLE
+                it.binding.playerView.player = player
+            }
             it.binding.pauseIndicator.visibility = View.GONE
             it.binding.feedCaptionText.visibility = View.GONE
         }
 
-        val file = repo.videoFile(item)
+        if (isPhoto) {
+            player.pause()
+            seekHandler.removeCallbacks(seekRunnable)
+            return
+        }
+
         val resumeMs = prefs.getLong(positionKey(item.id), 0L)
         player.setMediaItem(MediaItem.fromUri(Uri.fromFile(file)))
         player.prepare()
@@ -378,6 +398,10 @@ class FeedActivity : AppCompatActivity() {
             )
 
             b.playerView.setOnTouchListener { _, event ->
+                detector.onTouchEvent(event)
+                true
+            }
+            b.feedPhotoView.setOnTouchListener { _, event ->
                 detector.onTouchEvent(event)
                 true
             }

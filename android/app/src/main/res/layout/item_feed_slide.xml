@@ -1,135 +1,144 @@
 <?xml version="1.0" encoding="utf-8"?>
-<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:app="http://schemas.android.com/apk/res-auto"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
-    android:background="#000000">
+    android:background="#000000"
+    android:orientation="vertical">
 
-    <androidx.media3.ui.PlayerView
-        android:id="@+id/playerView"
+    <FrameLayout
         android:layout_width="match_parent"
-        android:layout_height="match_parent"
-        app:resize_mode="fit"
-        app:use_controller="false" />
+        android:layout_height="0dp"
+        android:layout_weight="1"
+        android:background="#000000">
 
-    <TextView
-        android:id="@+id/pauseIndicator"
-        android:layout_width="wrap_content"
-        android:layout_height="wrap_content"
-        android:layout_gravity="center"
-        android:background="#88000000"
-        android:paddingHorizontal="16dp"
-        android:paddingVertical="8dp"
-        android:text="Paused"
-        android:textColor="#FFFFFF"
-        android:textSize="14sp"
-        android:textStyle="bold"
-        android:visibility="gone" />
+        <androidx.media3.ui.PlayerView
+            android:id="@+id/playerView"
+            android:layout_width="match_parent"
+            android:layout_height="match_parent"
+            app:resize_mode="fit"
+            app:use_controller="false" />
 
-    <TextView
-        android:id="@+id/heartPopView"
-        android:layout_width="wrap_content"
-        android:layout_height="wrap_content"
-        android:layout_gravity="center"
-        android:text="♥"
-        android:textColor="@color/accent_pink"
-        android:textSize="72sp"
-        android:visibility="gone" />
+        <ImageView
+            android:id="@+id/feedPhotoView"
+            android:layout_width="match_parent"
+            android:layout_height="match_parent"
+            android:contentDescription="Saved photo"
+            android:scaleType="fitCenter"
+            android:visibility="gone" />
+
+        <TextView
+            android:id="@+id/pauseIndicator"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_gravity="center"
+            android:background="#88000000"
+            android:paddingHorizontal="16dp"
+            android:paddingVertical="8dp"
+            android:text="Paused"
+            android:textColor="#FFFFFF"
+            android:textSize="14sp"
+            android:textStyle="bold"
+            android:visibility="gone" />
+
+        <TextView
+            android:id="@+id/heartPopView"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_gravity="center"
+            android:text="♥"
+            android:textColor="@color/accent_pink"
+            android:textSize="72sp"
+            android:visibility="gone" />
+    </FrameLayout>
 
     <LinearLayout
-        android:id="@+id/feedOverlay"
+        android:id="@+id/feedBottomBar"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:layout_gravity="bottom"
-        android:background="@android:color/transparent"
-        android:clickable="false"
-        android:focusable="false"
+        android:background="#0B0D14"
         android:orientation="vertical"
         android:paddingHorizontal="12dp"
         android:paddingTop="8dp"
-        android:paddingBottom="18dp">
+        android:paddingBottom="12dp">
 
         <LinearLayout
-            android:id="@+id/feedAuthorRow"
-            android:layout_width="wrap_content"
+            android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:background="#55000000"
-            android:clickable="true"
-            android:focusable="true"
             android:gravity="center_vertical"
-            android:orientation="horizontal"
-            android:paddingHorizontal="8dp"
-            android:paddingVertical="4dp">
+            android:orientation="horizontal">
 
-            <ImageView
-                android:id="@+id/feedAvatar"
-                android:layout_width="28dp"
-                android:layout_height="28dp"
-                android:layout_marginEnd="8dp"
-                android:background="@color/card_dark"
-                android:scaleType="centerCrop" />
-
-            <TextView
-                android:id="@+id/feedAuthorText"
-                android:layout_width="wrap_content"
+            <LinearLayout
+                android:id="@+id/feedAuthorRow"
+                android:layout_width="0dp"
                 android:layout_height="wrap_content"
-                android:textColor="#FFFFFF"
-                android:textSize="14sp"
-                android:textStyle="bold" />
+                android:layout_weight="1"
+                android:gravity="center_vertical"
+                android:orientation="horizontal">
 
-            <TextView
-                android:id="@+id/feedWmBadge"
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:layout_marginStart="8dp"
-                android:background="#66000000"
-                android:paddingHorizontal="6dp"
-                android:paddingVertical="1dp"
-                android:text="WM"
-                android:textColor="@color/accent_cyan"
-                android:textSize="10sp"
-                android:textStyle="bold"
-                android:visibility="gone" />
+                <ImageView
+                    android:id="@+id/feedAvatar"
+                    android:layout_width="26dp"
+                    android:layout_height="26dp"
+                    android:layout_marginEnd="8dp"
+                    android:background="@color/card_dark"
+                    android:scaleType="centerCrop" />
 
-            <TextView
+                <TextView
+                    android:id="@+id/feedAuthorText"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:ellipsize="end"
+                    android:maxLines="1"
+                    android:textColor="#FFFFFF"
+                    android:textSize="13sp"
+                    android:textStyle="bold" />
+
+                <TextView
+                    android:id="@+id/feedWmBadge"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_marginStart="6dp"
+                    android:background="#2625F4EE"
+                    android:paddingHorizontal="5dp"
+                    android:paddingVertical="1dp"
+                    android:text="WM"
+                    android:textColor="@color/accent_cyan"
+                    android:textSize="9.5sp"
+                    android:textStyle="bold"
+                    android:visibility="gone" />
+            </LinearLayout>
+
+            <com.google.android.material.button.MaterialButton
                 android:id="@+id/feedInfoBtn"
-                android:layout_width="24dp"
-                android:layout_height="24dp"
-                android:layout_marginStart="8dp"
-                android:background="#66000000"
-                android:clickable="true"
-                android:focusable="true"
-                android:gravity="center"
-                android:text="i"
-                android:textColor="#FFFFFF"
-                android:textSize="12sp"
-                android:textStyle="bold" />
+                style="@style/Widget.Material3.Button.OutlinedButton"
+                android:layout_width="wrap_content"
+                android:layout_height="26dp"
+                android:minWidth="0dp"
+                android:paddingHorizontal="8dp"
+                android:text="Caption"
+                android:textColor="#DDDDDD"
+                android:textSize="10sp" />
         </LinearLayout>
 
         <TextView
             android:id="@+id/feedCaptionText"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:layout_marginTop="8dp"
-            android:background="#88000000"
+            android:layout_marginTop="4dp"
             android:ellipsize="end"
-            android:maxLines="4"
-            android:padding="8dp"
-            android:textColor="#F0F0F0"
-            android:textSize="12.5sp"
+            android:maxLines="2"
+            android:textColor="#CCCCCC"
+            android:textSize="11.5sp"
             android:visibility="gone" />
 
         <SeekBar
             android:id="@+id/feedSeekBar"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:layout_marginTop="6dp"
-            android:layout_marginBottom="8dp"
+            android:layout_marginTop="4dp"
             android:max="1000"
-            android:paddingStart="4dp"
-            android:paddingEnd="4dp"
             android:progressTint="@color/accent_pink"
             android:thumbTint="#FFFFFF" />
     </LinearLayout>
-</FrameLayout>
-
+</LinearLayout>

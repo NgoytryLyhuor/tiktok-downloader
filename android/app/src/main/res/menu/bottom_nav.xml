@@ -15,5 +15,5 @@
     <item
         android:id="@+id/nav_changelog"
         android:icon="@android:drawable/ic_menu_info_details"
-        android:title="Info" />
+        android:title="Changelog" />
 </menu>
