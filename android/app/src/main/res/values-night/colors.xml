@@ -1,9 +1,13 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <!-- Dark mode -->
-    <color name="bg_dark">#0B0D14</color>
-    <color name="card_dark">#141824</color>
-    <color name="card_border">#23293B</color>
+    <!-- Dark mode (iOS Liquid Glass palette) -->
+    <color name="bg_dark">#090C14</color>
+    <color name="card_dark">#CC161C2B</color>
+    <color name="card_border">#30FFFFFF</color>
+    <color name="glass_top">#D91D2436</color>
+    <color name="glass_bottom">#B8121724</color>
+    <color name="glass_stroke">#2EFFFFFF</color>
+    <color name="glass_bar_bg">#D9131826</color>
     <color name="text_primary">#F3F6FF</color>
     <color name="text_muted">#9AA4BF</color>
     <color name="accent_pink">#FE2C55</color>

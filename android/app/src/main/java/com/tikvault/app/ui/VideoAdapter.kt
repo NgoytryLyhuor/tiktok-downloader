@@ -10,6 +10,7 @@ import android.view.View
 import android.view.ViewGroup
 import android.widget.ImageView
 import android.widget.TextView
+import androidx.recyclerview.widget.DiffUtil
 import androidx.recyclerview.widget.RecyclerView
 import coil.load
 import coil.transform.CircleCropTransformation
@@ -50,13 +51,36 @@ class VideoAdapter(
     private val thumbExecutor = Executors.newFixedThreadPool(2)
     private val mainHandler = Handler(Looper.getMainLooper())
 
+    init {
+        setHasStableIds(true)
+    }
+
+    override fun getItemId(position: Int): Long {
+        val id = items[position].id
+        return (if (gridMode) "g_" else "l_").plus(id).hashCode().toLong()
+    }
+
     fun submitList(list: List<VideoItem>, isTrash: Boolean) {
+        val oldList = items
+        val oldTrash = trashMode
         items = list
         trashMode = isTrash
         val validIds = list.map { it.id }.toSet()
         selectedIds.retainAll(validIds)
         if (selectionMode && selectedIds.isEmpty()) selectionMode = false
-        notifyDataSetChanged()
+        if (oldTrash != isTrash || oldList.isEmpty()) {
+            notifyDataSetChanged()
+        } else {
+            val diff = DiffUtil.calculateDiff(object : DiffUtil.Callback() {
+                override fun getOldListSize(): Int = oldList.size
+                override fun getNewListSize(): Int = list.size
+                override fun areItemsTheSame(oldPos: Int, newPos: Int): Boolean =
+                    oldList[oldPos].id == list[newPos].id
+                override fun areContentsTheSame(oldPos: Int, newPos: Int): Boolean =
+                    oldList[oldPos] == list[newPos]
+            })
+            diff.dispatchUpdatesTo(this)
+        }
         onSelectionChanged(selectedIds.size)
     }
 
@@ -80,7 +104,8 @@ class VideoAdapter(
     fun toggleSelection(item: VideoItem) {
         if (!selectedIds.remove(item.id)) selectedIds.add(item.id)
         if (selectedIds.isEmpty()) selectionMode = false
-        notifyDataSetChanged()
+        val idx = items.indexOfFirst { it.id == item.id }
+        if (idx >= 0) notifyItemChanged(idx) else notifyDataSetChanged()
         onSelectionChanged(selectedIds.size)
     }
 
@@ -236,7 +261,10 @@ class VideoAdapter(
             val cover = item.cover.takeIf { it.isNotBlank() }
                 ?: item.avatarUrl.takeIf { it.isNotBlank() }
             if (cover != null) {
-                thumb.load(cover) { crossfade(true) }
+                thumb.load(cover) {
+                    size(360, 480)
+                    crossfade(120)
+                }
             } else {
                 thumb.setImageResource(android.R.drawable.ic_menu_gallery)
             }
@@ -274,7 +302,10 @@ class VideoAdapter(
                     val fallback = item.cover.takeIf { it.isNotBlank() }
                         ?: item.avatarUrl.takeIf { it.isNotBlank() }
                     if (fallback != null) {
-                        thumb.load(fallback) { crossfade(true) }
+                        thumb.load(fallback) {
+                            size(360, 480)
+                            crossfade(120)
+                        }
                     }
                 }
             }

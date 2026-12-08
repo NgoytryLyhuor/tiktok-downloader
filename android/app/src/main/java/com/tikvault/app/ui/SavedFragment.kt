@@ -92,15 +92,24 @@ class SavedFragment : Fragment() {
             repo = repo,
             onPlayOrRestore = { pos, item ->
                 if (trashMode) {
-                    repo.restore(item.id)
-                    reloadVault()
+                    trashItems = trashItems.filterNot { it.id == item.id }
+                    activeItems = listOf(item.copy(deletedAt = null)) + activeItems
+                    updateStatsHeader()
+                    applyFilters()
+                    viewLifecycleOwner.lifecycleScope.launch(Dispatchers.IO) {
+                        repo.restore(item.id)
+                    }
                 } else {
                     openFeed(pos)
                 }
             },
             onFav = { item ->
-                repo.toggleFavorite(item.id)
-                reloadVault()
+                val newFav = !item.favorite
+                activeItems = activeItems.map { if (it.id == item.id) it.copy(favorite = newFav) else it }
+                applyFilters()
+                viewLifecycleOwner.lifecycleScope.launch(Dispatchers.IO) {
+                    repo.toggleFavorite(item.id)
+                }
             },
             onDelete = { item ->
                 if (trashMode) {
@@ -108,8 +117,12 @@ class SavedFragment : Fragment() {
                         .setTitle("Delete forever?")
                         .setMessage("Permanently delete ${item.author} video?")
                         .setPositiveButton("Delete") { _, _ ->
-                            repo.deleteForever(item.id)
-                            reloadVault()
+                            trashItems = trashItems.filterNot { it.id == item.id }
+                            updateStatsHeader()
+                            applyFilters()
+                            viewLifecycleOwner.lifecycleScope.launch(Dispatchers.IO) {
+                                repo.deleteForever(item.id)
+                            }
                         }
                         .setNegativeButton("Cancel", null)
                         .show()
@@ -118,8 +131,13 @@ class SavedFragment : Fragment() {
                         .setTitle("Move to Trash?")
                         .setMessage("Video stays in Trash for 7 days before permanent deletion.")
                         .setPositiveButton("Move to Trash") { _, _ ->
-                            repo.softDelete(item.id)
-                            reloadVault()
+                            activeItems = activeItems.filterNot { it.id == item.id }
+                            trashItems = listOf(item.copy(deletedAt = System.currentTimeMillis())) + trashItems
+                            updateStatsHeader()
+                            applyFilters()
+                            viewLifecycleOwner.lifecycleScope.launch(Dispatchers.IO) {
+                                repo.softDelete(item.id)
+                            }
                         }
                         .setNegativeButton("Cancel", null)
                         .show()
@@ -134,6 +152,7 @@ class SavedFragment : Fragment() {
         )
 
         binding.savedRecycler.adapter = adapter
+        binding.savedRecycler.setItemViewCacheSize(12)
         applyViewMode()
 
         binding.watchFeedBtn.setOnClickListener {
@@ -256,11 +275,16 @@ class SavedFragment : Fragment() {
             if (_binding == null || !isAdded) return@launch
             activeItems = active
             trashItems = trash
-            val totalMb = activeItems.sumOf { it.sizeBytes } / (1024.0 * 1024.0)
-            binding.vaultStatsText.text = String.format(Locale.US, "%d saved • %.1f MB private storage", activeItems.size, totalMb)
-            binding.trashToggleBtn.text = "Trash (${trashItems.size})"
+            updateStatsHeader()
             applyFilters()
         }
+    }
+
+    private fun updateStatsHeader() {
+        if (_binding == null) return
+        val totalMb = activeItems.sumOf { it.sizeBytes } / (1024.0 * 1024.0)
+        binding.vaultStatsText.text = String.format(Locale.US, "%d saved • %.1f MB private storage", activeItems.size, totalMb)
+        binding.trashToggleBtn.text = "Trash (${trashItems.size})"
     }
 
     private fun applyFilters() {

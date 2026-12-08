@@ -467,10 +467,18 @@ class FeedActivity : AppCompatActivity() {
                         if (player.isPlaying) {
                             player.pause()
                             saveCurrentPosition()
+                            b.pauseIndicator.animate().cancel()
+                            b.pauseIndicator.alpha = 0f
+                            b.pauseIndicator.scaleX = 0.85f
+                            b.pauseIndicator.scaleY = 0.85f
                             b.pauseIndicator.visibility = View.VISIBLE
+                            b.pauseIndicator.animate().alpha(1f).scaleX(1f).scaleY(1f).setDuration(150L).start()
                         } else {
                             player.play()
-                            b.pauseIndicator.visibility = View.GONE
+                            b.pauseIndicator.animate().cancel()
+                            b.pauseIndicator.animate().alpha(0f).scaleX(0.9f).scaleY(0.9f).setDuration(130L)
+                                .withEndAction { b.pauseIndicator.visibility = View.GONE }
+                                .start()
                         }
                         return true
                     }
@@ -532,7 +540,10 @@ class FeedActivity : AppCompatActivity() {
         override fun getItemCount(): Int = files.size
 
         override fun onBindViewHolder(holder: PhotoVH, position: Int) {
-            holder.image.load(files[position])
+            holder.image.load(files[position]) {
+                size(1440, 2560)
+                crossfade(100)
+            }
         }
     }
 }

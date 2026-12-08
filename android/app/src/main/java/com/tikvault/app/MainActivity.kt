@@ -143,6 +143,7 @@ class MainActivity : AppCompatActivity() {
 
     private fun switchFragment(target: Fragment) {
         supportFragmentManager.beginTransaction()
+            .setCustomAnimations(R.anim.tab_enter, R.anim.tab_exit)
             .replace(R.id.fragmentContainer, target)
             .commit()
     }
