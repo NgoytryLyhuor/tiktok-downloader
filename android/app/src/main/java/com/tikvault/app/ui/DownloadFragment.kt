@@ -33,8 +33,14 @@ class DownloadFragment : Fragment() {
 
     private val pickTxtLauncher = registerForActivityResult(
         ActivityResultContracts.OpenDocument()
-    ) { uri ->
-        if (uri == null || !isAdded) return@registerForActivityResult
+    ) { uri -> handlePickedTxtUri(uri) }
+
+    private val pickTxtFallbackLauncher = registerForActivityResult(
+        ActivityResultContracts.GetContent()
+    ) { uri -> handlePickedTxtUri(uri) }
+
+    private fun handlePickedTxtUri(uri: android.net.Uri?) {
+        if (uri == null || !isAdded) return
         val appCtx = requireContext().applicationContext
         viewLifecycleOwner.lifecycleScope.launch {
             val result = withContext(Dispatchers.IO) {
@@ -76,11 +82,16 @@ class DownloadFragment : Fragment() {
         binding.pasteBtn.setOnClickListener { pasteFromClipboard() }
 
         binding.pickTxtBtn.setOnClickListener {
-            runCatching {
+            val openDoc = runCatching {
                 pickTxtLauncher.launch(arrayOf("text/plain", "text/*", "*/*"))
-            }.onFailure {
-                Toast.makeText(requireContext(), "No file picker available on this device.", Toast.LENGTH_SHORT).show()
             }
+            if (openDoc.isSuccess) return@setOnClickListener
+
+            val getContent = runCatching { pickTxtFallbackLauncher.launch("text/*") }
+            if (getContent.isSuccess) return@setOnClickListener
+
+            val msg = openDoc.exceptionOrNull()?.message ?: getContent.exceptionOrNull()?.message ?: "unknown error"
+            Toast.makeText(requireContext(), "Could not open file picker. Please install/enable a Files app. ($msg)", Toast.LENGTH_LONG).show()
         }
 
         binding.clearInputBtn.setOnClickListener {
@@ -172,6 +183,30 @@ class DownloadFragment : Fragment() {
             (activity as? MainActivity)?.enqueueBackgroundDownload(lines)
             binding.downloadStatusText.visibility = View.VISIBLE
             binding.downloadStatusText.text = "Retrying ${lines.size} failed link(s)..."
+        }
+    }
+
+    override fun onResume() {
+        super.onResume()
+        if (_binding == null) return
+        val knownId = observedWorkId ?: (activity as? MainActivity)?.lastWorkId
+        if (knownId != null) {
+            observeWork(knownId)
+            return
+        }
+        val appCtx = context?.applicationContext ?: return
+        viewLifecycleOwner.lifecycleScope.launch {
+            val active = withContext(Dispatchers.IO) {
+                runCatching {
+                    WorkManager.getInstance(appCtx)
+                        .getWorkInfosForUniqueWork(MainActivity.DOWNLOAD_UNIQUE_WORK)
+                        .get()
+                        .firstOrNull { it.state == WorkInfo.State.RUNNING || it.state == WorkInfo.State.ENQUEUED || it.state == WorkInfo.State.BLOCKED }
+                }.getOrNull()
+            }
+            if (_binding == null || !isAdded || active == null) return@launch
+            (activity as? MainActivity)?.lastWorkId = active.id
+            observeWork(active.id)
         }
     }
 

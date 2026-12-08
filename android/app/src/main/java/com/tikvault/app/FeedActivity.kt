@@ -53,6 +53,7 @@ class FeedActivity : AppCompatActivity() {
     private var currentIdx = 0
     private var randomMode = false
     private var lastPositionSaveMs = 0L
+    private var playingItemId: String? = null
     private val seekHandler = Handler(Looper.getMainLooper())
     private var currentHolder: FeedAdapter.SlideVH? = null
 
@@ -134,18 +135,30 @@ class FeedActivity : AppCompatActivity() {
                 .setTitle("Move to Trash?")
                 .setMessage("Move this post by ${item.author} to Trash? (Auto-deletes after 7 days)")
                 .setPositiveButton("Delete") { _, _ ->
-                    repo.softDelete(item.id)
                     val removePos = currentIdx
+                    saveCurrentPosition()
+                    runCatching { player.pause() }
+                    runCatching { player.clearMediaItems() }
+                    seekHandler.removeCallbacks(seekRunnable)
+                    currentHolder?.binding?.playerView?.player = null
+                    currentHolder = null
+                    repo.softDelete(item.id)
                     items.removeAt(removePos)
                     originalItems = originalItems.filterNot { it.id == item.id }
                     Toast.makeText(this, "Moved to Trash", Toast.LENGTH_SHORT).show()
                     if (items.isEmpty()) {
                         finish()
-                    } else {
-                        adapter.notifyDataSetChanged()
-                        val nextPos = removePos.coerceAtMost(items.lastIndex)
-                        binding.feedPager.setCurrentItem(nextPos, false)
-                        playAt(nextPos)
+                        return@setPositiveButton
+                    }
+                    adapter.notifyItemRemoved(removePos)
+                    adapter.notifyItemRangeChanged(removePos, (items.size - removePos).coerceAtLeast(0))
+                    val nextPos = removePos.coerceAtMost(items.lastIndex)
+                    currentIdx = nextPos
+                    playingItemId = null
+                    binding.feedCounterText.text = "${nextPos + 1} / ${items.size}"
+                    binding.feedPager.setCurrentItem(nextPos, false)
+                    binding.feedPager.post {
+                        if (!isFinishing && !isDestroyed) playAt(nextPos)
                     }
                 }
                 .setNegativeButton("Cancel", null)
@@ -163,12 +176,15 @@ class FeedActivity : AppCompatActivity() {
 
         val rv = binding.feedPager.getChildAt(0) as? RecyclerView
         val holder = rv?.findViewHolderForAdapterPosition(position) as? FeedAdapter.SlideVH
-        currentHolder?.binding?.playerView?.player = null
+        if (currentHolder !== holder) {
+            currentHolder?.binding?.playerView?.player = null
+        }
         currentHolder = holder
 
         val file = repo.videoFile(item)
         if (!file.exists() || file.length() == 0L) {
             player.pause()
+            player.clearMediaItems()
             seekHandler.removeCallbacks(seekRunnable)
             holder?.binding?.playerView?.player = null
             AlertDialog.Builder(this)
@@ -176,13 +192,18 @@ class FeedActivity : AppCompatActivity() {
                 .setMessage("The file for ${item.author} is missing or empty on disk.")
                 .setPositiveButton("Move to Trash") { _, _ ->
                     repo.softDelete(item.id)
-                    items.removeAt(position)
+                    val removePos = position
+                    if (removePos in items.indices) items.removeAt(removePos)
                     originalItems = originalItems.filterNot { it.id == item.id }
                     if (items.isEmpty()) {
                         finish()
                     } else {
-                        adapter.notifyDataSetChanged()
-                        playAt(position.coerceAtMost(items.lastIndex))
+                        adapter.notifyItemRemoved(removePos)
+                        val nextPos = removePos.coerceAtMost(items.lastIndex)
+                        currentIdx = nextPos
+                        playingItemId = null
+                        binding.feedPager.setCurrentItem(nextPos, false)
+                        binding.feedPager.post { if (!isFinishing && !isDestroyed) playAt(nextPos) }
                     }
                 }
                 .setNegativeButton("Skip", null)
@@ -232,7 +253,55 @@ class FeedActivity : AppCompatActivity() {
 
         if (isPhoto) {
             player.pause()
+            player.clearMediaItems()
             seekHandler.removeCallbacks(seekRunnable)
+            playingItemId = item.id
+            return
+        }
+
+        // If the ViewPager2 view holder isn't ready yet (common after delete/page switch),
+        // prepare/play now and retry attaching the PlayerView on the next layout pass.
+        if (holder == null) {
+            if (playingItemId != item.id) {
+                val resumeMs = prefs.getLong(positionKey(item.id), 0L)
+                player.setMediaItem(MediaItem.fromUri(Uri.fromFile(file)))
+                player.prepare()
+                if (resumeMs > 0L) player.seekTo(resumeMs)
+                player.volume = 1f
+                player.repeatMode = Player.REPEAT_MODE_ONE
+                player.playWhenReady = true
+                playingItemId = item.id
+                lastPositionSaveMs = System.currentTimeMillis()
+                seekHandler.removeCallbacks(seekRunnable)
+                seekHandler.post(seekRunnable)
+            }
+            binding.feedPager.post {
+                if (!isFinishing && !isDestroyed && currentIdx == position) {
+                    val h = (binding.feedPager.getChildAt(0) as? RecyclerView)
+                        ?.findViewHolderForAdapterPosition(position) as? FeedAdapter.SlideVH
+                    if (h != null) {
+                        currentHolder?.binding?.playerView?.player = null
+                        currentHolder = h
+                        h.binding.feedPhotoPager.adapter = null
+                        h.binding.feedPhotoPager.visibility = View.GONE
+                        h.binding.feedPhotoIndicator.visibility = View.GONE
+                        h.binding.playerView.visibility = View.VISIBLE
+                        h.binding.feedSeekBar.visibility = View.VISIBLE
+                        h.binding.playerView.player = player
+                        h.binding.pauseIndicator.visibility = View.GONE
+                        h.binding.feedCaptionText.visibility = View.GONE
+                    }
+                }
+            }
+            return
+        }
+
+        if (playingItemId == item.id) {
+            // Already prepared (e.g. re-attach after layout). Just ensure it's playing/attached.
+            holder.binding.playerView.player = player
+            if (!player.isPlaying && player.playbackState != Player.STATE_IDLE) {
+                player.playWhenReady = true
+            }
             return
         }
 
@@ -245,6 +314,7 @@ class FeedActivity : AppCompatActivity() {
         player.volume = 1f
         player.repeatMode = Player.REPEAT_MODE_ONE
         player.playWhenReady = true
+        playingItemId = item.id
         lastPositionSaveMs = System.currentTimeMillis()
         seekHandler.removeCallbacks(seekRunnable)
         seekHandler.post(seekRunnable)
