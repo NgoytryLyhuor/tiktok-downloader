@@ -137,4 +137,28 @@ class VaultRepositoryTest {
         assertEquals(100, ids.size)
         assertTrue("Expected 100 upserts < 5000ms, got ${elapsedMs}ms", elapsedMs < 5000L)
     }
+
+    @Test
+    fun urlIdCache_persistsAndMatchesNormalizedUrls() {
+        val repo = VaultRepository(tempFolder.newFolder("cacheTest"))
+        val norm = VaultRepository.normalizeCacheKey("https://vt.tiktok.com/ZSN12345/?_r=1#top")
+        assertEquals("https://vt.tiktok.com/ZSN12345", norm)
+
+        repo.saveUrlIdCache(mapOf(norm to "7713230546045848852"))
+        val loaded = repo.loadUrlIdCache()
+        assertEquals("7713230546045848852", loaded[norm])
+
+        repo.upsertVideo(
+            VideoItem(
+                id = "7713230546045848852",
+                author = "@u",
+                nickname = "U",
+                title = "Clip",
+                filename = "u_7713.mp4",
+                sourceUrl = "https://www.tiktokv.com/share/video/7713230546045848852/?is_from_webapp=1"
+            )
+        )
+        val sourceSet = repo.getActiveSourceUrlSet()
+        assertTrue(sourceSet.contains("https://www.tiktokv.com/share/video/7713230546045848852"))
+    }
 }

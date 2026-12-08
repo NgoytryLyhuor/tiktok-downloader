@@ -125,31 +125,50 @@ object TikTokApi {
     fun downloadToFile(url: String, dest: File): Boolean = downloadToFileDetailed(url, dest).success
 
     fun downloadToFileDetailed(url: String, dest: File): DownloadResult {
+        if (dest.exists() && dest.length() > 0L) return DownloadResult(true, false)
+        val partFile = File(dest.parentFile, "${dest.name}.part")
         return try {
-            val req = Request.Builder()
-                .url(url)
-                .header("User-Agent", "Mozilla/5.0 (Linux; Android 14) AppleWebKit/537.36")
-                .header("Referer", "https://www.tiktok.com/")
-                .build()
+            for (attempt in 0..1) {
+                val existingBytes = if (partFile.exists()) partFile.length() else 0L
+                val builder = Request.Builder()
+                    .url(url)
+                    .header("User-Agent", "Mozilla/5.0 (Linux; Android 14) AppleWebKit/537.36")
+                    .header("Referer", "https://www.tiktok.com/")
+                if (existingBytes > 0L) {
+                    builder.header("Range", "bytes=$existingBytes-")
+                }
 
-            client.newCall(req).execute().use { res ->
-                if (!res.isSuccessful) {
-                    DownloadResult(false, isTransientHttpCode(res.code))
-                } else {
-                    val stream = res.body?.byteStream()
-                    if (stream == null) {
-                        DownloadResult(false, true)
-                    } else {
-                        dest.outputStream().use { out ->
-                            stream.copyTo(out)
-                        }
-                        DownloadResult(dest.exists() && dest.length() > 0L, false)
+                client.newCall(builder.build()).execute().use { res ->
+                    if (res.code == 416 && existingBytes > 0L && attempt == 0) {
+                        partFile.delete()
+                        return@use
                     }
+                    if (!res.isSuccessful) {
+                        return DownloadResult(false, isTransientHttpCode(res.code))
+                    }
+                    val stream = res.body?.byteStream() ?: return DownloadResult(false, true)
+                    val append = res.code == 206 && existingBytes > 0L
+                    java.io.FileOutputStream(partFile, append).use { out ->
+                        stream.copyTo(out)
+                    }
+                    if (partFile.exists() && partFile.length() > 0L) {
+                        if (dest.exists()) dest.delete()
+                        val moved = partFile.renameTo(dest)
+                        if (!moved) {
+                            partFile.copyTo(dest, overwrite = true)
+                            partFile.delete()
+                        }
+                        return DownloadResult(dest.exists() && dest.length() > 0L, false)
+                    }
+                    return DownloadResult(false, false)
                 }
             }
+            DownloadResult(false, false)
         } catch (e: IOException) {
+            // Keep .part file on IOException so the next attempt can resume via HTTP Range.
             DownloadResult(false, true)
         } catch (e: Exception) {
+            partFile.delete()
             DownloadResult(false, false)
         }
     }

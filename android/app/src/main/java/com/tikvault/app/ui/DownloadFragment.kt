@@ -15,6 +15,7 @@ import androidx.work.WorkInfo
 import androidx.work.WorkManager
 import com.tikvault.app.MainActivity
 import com.tikvault.app.data.LinkExtractor
+import com.tikvault.app.data.VaultRepository
 import com.tikvault.app.databinding.FragmentDownloadBinding
 import com.tikvault.app.worker.DownloadWorker
 import kotlinx.coroutines.Dispatchers
@@ -121,7 +122,38 @@ class DownloadFragment : Fragment() {
             pendingFileLinks = emptyList()
             lastFailedFile = null
             binding.downloadRetryFailedBtn.visibility = View.GONE
-            (activity as? MainActivity)?.enqueueBackgroundDownload(links)
+            binding.startDownloadBtn.isEnabled = false
+            binding.downloadStatusText.visibility = View.VISIBLE
+            binding.downloadStatusText.text = "Scanning ${links.size} link(s) against Saved vault..."
+            val appCtx = requireContext().applicationContext
+            viewLifecycleOwner.lifecycleScope.launch {
+                val (remaining, skippedCount) = withContext(Dispatchers.IO) {
+                    val repo = VaultRepository(appCtx.filesDir)
+                    val savedIds = repo.getActiveIdSet()
+                    val savedSourceUrls = repo.getActiveSourceUrlSet()
+                    val urlIdCache = repo.loadUrlIdCache()
+                    val filtered = links.filter { rawUrl ->
+                        val urlId = LinkExtractor.extractVideoId(rawUrl)
+                        val normKey = VaultRepository.normalizeCacheKey(rawUrl)
+                        val cachedId = urlIdCache[normKey]
+                        val alreadySaved = (urlId != null && savedIds.contains(urlId)) ||
+                            savedSourceUrls.contains(normKey) ||
+                            (cachedId != null && savedIds.contains(cachedId))
+                        !alreadySaved
+                    }
+                    filtered to (links.size - filtered.size)
+                }
+                if (_binding == null || !isAdded) return@launch
+                binding.startDownloadBtn.isEnabled = true
+                if (remaining.isEmpty()) {
+                    binding.downloadStatusText.text = "All ${links.size} link(s) are already in Saved (0 new to download)."
+                    return@launch
+                }
+                if (skippedCount > 0) {
+                    binding.downloadStatusText.text = "Skipped $skippedCount already saved • Queued ${remaining.size} new link(s)."
+                }
+                (activity as? MainActivity)?.enqueueBackgroundDownload(remaining)
+            }
         }
 
         binding.downloadCancelBtn.setOnClickListener {

@@ -64,10 +64,13 @@ class DownloadWorker(
         ensureChannel()
         val repo = VaultRepository(applicationContext.filesDir)
         val savedIds = repo.getActiveIdSet().toMutableSet()
+        val savedSourceUrls = repo.getActiveSourceUrlSet().toMutableSet()
+        val urlIdCache = repo.loadUrlIdCache()
 
         val stateMutex = Mutex()
         val resolveMutex = Mutex()
         var lastResolveAtMs = 0L
+        var cacheDirtyCount = 0
         var done = 0
         var saved = 0
         var skipped = 0
@@ -85,10 +88,14 @@ class DownloadWorker(
                             if (isStopped) return@withPermit
 
                             val urlId = LinkExtractor.extractVideoId(url)
-                            val alreadySavedByUrl = stateMutex.withLock {
-                                urlId != null && savedIds.contains(urlId)
+                            val normKey = VaultRepository.normalizeCacheKey(url)
+                            val alreadySavedLocally = stateMutex.withLock {
+                                val cachedId = urlIdCache[normKey]
+                                (urlId != null && savedIds.contains(urlId)) ||
+                                    savedSourceUrls.contains(normKey) ||
+                                    (cachedId != null && savedIds.contains(cachedId))
                             }
-                            if (alreadySavedByUrl) {
+                            if (alreadySavedLocally) {
                                 stateMutex.withLock {
                                     skipped++
                                     done++
@@ -118,6 +125,11 @@ class DownloadWorker(
                             }
 
                             val duplicateByResolvedId = stateMutex.withLock {
+                                urlIdCache[normKey] = resolved.id
+                                cacheDirtyCount++
+                                if (cacheDirtyCount % 25 == 0) {
+                                    repo.saveUrlIdCache(urlIdCache.toMap())
+                                }
                                 if (savedIds.contains(resolved.id)) {
                                     skipped++
                                     done++
@@ -125,6 +137,7 @@ class DownloadWorker(
                                     true
                                 } else {
                                     savedIds.add(resolved.id)
+                                    savedSourceUrls.add(normKey)
                                     false
                                 }
                             }
@@ -230,6 +243,9 @@ class DownloadWorker(
                 )
             )
         } finally {
+            if (cacheDirtyCount > 0) {
+                repo.saveUrlIdCache(urlIdCache.toMap())
+            }
             queueFile?.delete()
         }
     }

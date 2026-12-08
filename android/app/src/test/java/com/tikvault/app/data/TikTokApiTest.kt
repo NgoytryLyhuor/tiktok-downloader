@@ -3,9 +3,17 @@ package com.tikvault.app.data
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
+import org.junit.Rule
 import org.junit.Test
+import org.junit.rules.TemporaryFolder
+import java.io.File
+import java.net.ServerSocket
+import kotlin.concurrent.thread
 
 class TikTokApiTest {
+
+    @get:Rule
+    val tempFolder = TemporaryFolder()
 
     @Test
     fun parseResolveJson_extractsHdVideo() {
@@ -77,5 +85,43 @@ class TikTokApiTest {
     fun parseResolveJson_throwsTransientOnRateLimitMessage() {
         val raw = """{"code": -1, "msg": "Free Api Limit: 1 request/second"}"""
         TikTokApi.parseResolveJson(raw, "https://www.tiktok.com/@x/video/1")
+    }
+
+    @Test
+    fun downloadToFileDetailed_resumesFromPartFileUsingRangeHeader() {
+        val dir = tempFolder.newFolder("rangeDl")
+        val dest = File(dir, "video.mp4")
+        val part = File(dir, "video.mp4.part")
+        part.writeBytes("HELLO_".toByteArray())
+
+        var seenRangeHeader = ""
+        val server = ServerSocket(0)
+        val port = server.localPort
+        val t = thread {
+            server.accept().use { sock ->
+                val reader = sock.getInputStream().bufferedReader()
+                while (true) {
+                    val line = reader.readLine() ?: break
+                    if (line.isEmpty()) break
+                    if (line.startsWith("Range:", ignoreCase = true)) {
+                        seenRangeHeader = line.substringAfter(":").trim()
+                    }
+                }
+                val body = "WORLD".toByteArray()
+                val headers = "HTTP/1.1 206 Partial Content\r\nContent-Length: ${body.size}\r\nConnection: close\r\n\r\n"
+                sock.getOutputStream().write(headers.toByteArray())
+                sock.getOutputStream().write(body)
+                sock.getOutputStream().flush()
+            }
+            server.close()
+        }
+
+        val result = TikTokApi.downloadToFileDetailed("http://127.0.0.1:$port/video.mp4", dest)
+        t.join(3000)
+
+        assertTrue(result.success)
+        assertEquals("bytes=6-", seenRangeHeader)
+        assertEquals("HELLO_WORLD", dest.readText())
+        assertFalse(part.exists())
     }
 }

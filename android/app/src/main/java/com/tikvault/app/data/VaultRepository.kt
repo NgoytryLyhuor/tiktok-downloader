@@ -16,10 +16,18 @@ class VaultRepository(private val rootDir: File) {
     val videosDir = File(vaultDir, "videos").apply { mkdirs() }
     val avatarsDir = File(vaultDir, "avatars").apply { mkdirs() }
     private val indexFile = File(vaultDir, "vault_index.json")
+    private val urlIdCacheFile = File(vaultDir, "url_id_cache.json")
     private val gson: Gson = GsonBuilder().setPrettyPrinting().create()
 
     companion object {
         const val SEVEN_DAYS_MS = 7L * 24L * 60L * 60L * 1000L
+
+        fun normalizeCacheKey(rawUrl: String): String {
+            return rawUrl.trim()
+                .substringBefore('#')
+                .substringBefore('?')
+                .trimEnd('/')
+        }
     }
 
     @Synchronized
@@ -78,6 +86,31 @@ class VaultRepository(private val rootDir: File) {
     @Synchronized
     fun getActiveIdSet(): Set<String> {
         return loadAllRaw().filter { it.deletedAt == null }.map { it.id }.toSet()
+    }
+
+    @Synchronized
+    fun getActiveSourceUrlSet(): Set<String> {
+        return loadAllRaw()
+            .filter { it.deletedAt == null && it.sourceUrl.isNotBlank() }
+            .map { normalizeCacheKey(it.sourceUrl) }
+            .filter { it.isNotBlank() }
+            .toSet()
+    }
+
+    @Synchronized
+    fun loadUrlIdCache(): MutableMap<String, String> {
+        if (!urlIdCacheFile.exists()) return mutableMapOf()
+        val type = object : TypeToken<MutableMap<String, String>>() {}.type
+        return runCatching {
+            gson.fromJson<MutableMap<String, String>>(urlIdCacheFile.readText(), type) ?: mutableMapOf()
+        }.getOrDefault(mutableMapOf())
+    }
+
+    @Synchronized
+    fun saveUrlIdCache(cache: Map<String, String>) {
+        runCatching {
+            urlIdCacheFile.writeText(gson.toJson(cache))
+        }
     }
 
     @Synchronized
