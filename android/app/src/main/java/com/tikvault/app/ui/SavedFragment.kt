@@ -17,6 +17,7 @@ import androidx.recyclerview.widget.LinearLayoutManager
 import coil.load
 import coil.transform.CircleCropTransformation
 import com.tikvault.app.FeedActivity
+import com.tikvault.app.data.PublicStorageHelper
 import com.tikvault.app.data.VaultRepository
 import com.tikvault.app.data.VideoItem
 import com.tikvault.app.databinding.DialogProfileBinding
@@ -54,6 +55,7 @@ class SavedFragment : Fragment() {
     private var trashMode = false
     private var gridMode = false
     private var sortMode = SortMode.NEWEST
+    private var selectedCreator: String? = null
     private var pendingAuthorFilter: String? = null
     private var pendingExportLines: List<String> = emptyList()
 
@@ -222,6 +224,8 @@ class SavedFragment : Fragment() {
         })
 
         binding.sortBtn.text = "Sort: ${sortMode.label}"
+        binding.creatorsBtn.setOnClickListener { showCreatorFoldersDialog() }
+
         binding.sortBtn.setOnClickListener {
             sortMode = sortMode.next()
             binding.sortBtn.text = "Sort: ${sortMode.label}"
@@ -313,6 +317,8 @@ class SavedFragment : Fragment() {
         }
         filteredItems = sorted.filter { item ->
             if (!trashMode && favOnly && !item.favorite) return@filter false
+            val creator = selectedCreator
+            if (!trashMode && creator != null && !item.author.equals(creator, ignoreCase = true)) return@filter false
             if (q.isNotBlank()) {
                 val hay = "${item.author} ${item.nickname} ${item.title}".lowercase()
                 if (!hay.contains(q)) return@filter false
@@ -325,6 +331,34 @@ class SavedFragment : Fragment() {
         binding.clearVaultBtn.text = if (trashMode) "Empty" else "Clear"
         adapter.submitList(filteredItems, trashMode)
         updateSelectionUi()
+    }
+
+    private fun showCreatorFoldersDialog() {
+        val grouped = activeItems
+            .groupBy { it.author.ifBlank { "@unknown" } }
+            .entries
+            .sortedByDescending { it.value.size }
+        if (grouped.isEmpty()) {
+            Toast.makeText(requireContext(), "No saved creators yet.", Toast.LENGTH_SHORT).show()
+            return
+        }
+        val labels = mutableListOf("All Creators (${activeItems.size})")
+        val authors = mutableListOf<String?>(null)
+        grouped.forEach { (author, list) ->
+            val mb = list.sumOf { it.sizeBytes } / (1024.0 * 1024.0)
+            labels.add(String.format(Locale.US, "%s  •  %d item(s)  •  %.1f MB", author, list.size, mb))
+            authors.add(author)
+        }
+        AlertDialog.Builder(requireContext())
+            .setTitle("Creator Folders")
+            .setItems(labels.toTypedArray()) { _, which ->
+                trashMode = false
+                selectedCreator = authors[which]
+                binding.creatorsBtn.text = selectedCreator ?: "Creators"
+                applyFilters()
+            }
+            .setNegativeButton("Close", null)
+            .show()
     }
 
     private fun applyViewMode() {
@@ -424,9 +458,31 @@ class SavedFragment : Fragment() {
             Toast.makeText(requireContext(), "No TikTok source links on selected items.", Toast.LENGTH_SHORT).show()
             return
         }
-        pendingExportLines = lines
-        val dateStr = SimpleDateFormat("yyyy-MM-dd", Locale.US).format(Date())
-        exportLauncher.launch("tikvault_links_$dateStr.txt")
+        val stamp = SimpleDateFormat("yyyy-MM-dd_HHmm", Locale.US).format(Date())
+        val filename = "tikvault_links_${lines.size}_$stamp.txt"
+        val appCtx = requireContext().applicationContext
+        viewLifecycleOwner.lifecycleScope.launch {
+            val saved = withContext(Dispatchers.IO) {
+                PublicStorageHelper.saveToDownloadsFolder(
+                    appCtx,
+                    PublicStorageHelper.SUBFOLDER_LINKS,
+                    filename,
+                    "text/plain"
+                ) { out ->
+                    out.bufferedWriter().use { w ->
+                        lines.forEach { line -> w.write(line); w.newLine() }
+                    }
+                }
+            }
+            if (!isAdded) return@launch
+            val path = saved.getOrNull()
+            if (path != null) {
+                Toast.makeText(requireContext(), "Exported ${lines.size} link(s) to $path", Toast.LENGTH_LONG).show()
+            } else {
+                pendingExportLines = lines
+                exportLauncher.launch(filename)
+            }
+        }
     }
 
     private fun openFeed(startIdx: Int) {

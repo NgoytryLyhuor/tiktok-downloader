@@ -83,22 +83,28 @@
 
                 <com.google.android.material.button.MaterialButton
                     android:id="@+id/favOnlyBtn"
-                    style="@style/Widget.Material3.Button.OutlinedButton"
+                    style="@style/TikVault.OutlinedButton"
                     android:layout_width="wrap_content"
                     android:layout_height="34dp"
                     android:layout_marginEnd="6dp"
+                    android:insetTop="0dp"
+                    android:insetBottom="0dp"
                     android:minWidth="0dp"
                     android:paddingHorizontal="10dp"
+                    android:paddingVertical="0dp"
                     android:text="♥"
                     android:textSize="12sp" />
 
                 <com.google.android.material.button.MaterialButton
                     android:id="@+id/trashToggleBtn"
-                    style="@style/Widget.Material3.Button.OutlinedButton"
+                    style="@style/TikVault.OutlinedButton"
                     android:layout_width="wrap_content"
                     android:layout_height="34dp"
+                    android:insetTop="0dp"
+                    android:insetBottom="0dp"
                     android:minWidth="0dp"
                     android:paddingHorizontal="8dp"
+                    android:paddingVertical="0dp"
                     android:text="Trash (0)"
                     android:textSize="11.5sp" />
             </LinearLayout>
@@ -111,35 +117,60 @@
                 android:orientation="horizontal">
 
                 <com.google.android.material.button.MaterialButton
-                    android:id="@+id/sortBtn"
-                    style="@style/Widget.Material3.Button.OutlinedButton"
+                    android:id="@+id/creatorsBtn"
+                    style="@style/TikVault.OutlinedButton"
                     android:layout_width="0dp"
                     android:layout_height="34dp"
                     android:layout_marginEnd="6dp"
                     android:layout_weight="1"
+                    android:ellipsize="end"
+                    android:insetTop="0dp"
+                    android:insetBottom="0dp"
+                    android:maxLines="1"
                     android:minWidth="0dp"
                     android:paddingHorizontal="8dp"
+                    android:paddingVertical="0dp"
+                    android:text="Creators"
+                    android:textSize="11.5sp" />
+
+                <com.google.android.material.button.MaterialButton
+                    android:id="@+id/sortBtn"
+                    style="@style/TikVault.OutlinedButton"
+                    android:layout_width="wrap_content"
+                    android:layout_height="34dp"
+                    android:layout_marginEnd="6dp"
+                    android:insetTop="0dp"
+                    android:insetBottom="0dp"
+                    android:minWidth="0dp"
+                    android:paddingHorizontal="8dp"
+                    android:paddingVertical="0dp"
                     android:text="Sort: Newest"
                     android:textSize="11.5sp" />
 
                 <com.google.android.material.button.MaterialButton
                     android:id="@+id/selectBtn"
-                    style="@style/Widget.Material3.Button.OutlinedButton"
+                    style="@style/TikVault.OutlinedButton"
                     android:layout_width="wrap_content"
                     android:layout_height="34dp"
                     android:layout_marginEnd="6dp"
+                    android:insetTop="0dp"
+                    android:insetBottom="0dp"
                     android:minWidth="0dp"
                     android:paddingHorizontal="10dp"
+                    android:paddingVertical="0dp"
                     android:text="Select"
                     android:textSize="11.5sp" />
 
                 <com.google.android.material.button.MaterialButton
                     android:id="@+id/viewToggleBtn"
-                    style="@style/Widget.Material3.Button.OutlinedButton"
+                    style="@style/TikVault.OutlinedButton"
                     android:layout_width="wrap_content"
                     android:layout_height="34dp"
+                    android:insetTop="0dp"
+                    android:insetBottom="0dp"
                     android:minWidth="0dp"
                     android:paddingHorizontal="10dp"
+                    android:paddingVertical="0dp"
                     android:text="Grid"
                     android:textSize="11.5sp" />
             </LinearLayout>

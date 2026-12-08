@@ -10,6 +10,7 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.appcompat.app.AppCompatActivity
 import androidx.appcompat.app.AppCompatDelegate
 import androidx.lifecycle.lifecycleScope
+import com.tikvault.app.data.PublicStorageHelper
 import com.tikvault.app.data.VaultRepository
 import com.tikvault.app.databinding.ActivitySettingsBinding
 import kotlinx.coroutines.Dispatchers
@@ -124,8 +125,32 @@ class SettingsActivity : AppCompatActivity() {
                 Toast.makeText(this, "No saved videos to backup.", Toast.LENGTH_SHORT).show()
                 return@setOnClickListener
             }
-            val dateStr = SimpleDateFormat("yyyy-MM-dd", Locale.US).format(Date())
-            backupLauncher.launch("tikvault_backup_$dateStr.zip")
+            val dateStr = SimpleDateFormat("yyyy-MM-dd_HHmm", Locale.US).format(Date())
+            val filename = "tikvault_backup_$dateStr.zip"
+            lifecycleScope.launch {
+                setBackupBusy(true, "Preparing backup...", 0, 1)
+                val result = withContext(Dispatchers.IO) {
+                    PublicStorageHelper.saveToDownloadsFolder(
+                        this@SettingsActivity,
+                        PublicStorageHelper.SUBFOLDER_BACKUPS,
+                        filename,
+                        "application/zip"
+                    ) { out ->
+                        repo.exportBackupZip(out) { done, total ->
+                            runOnUiThread {
+                                setBackupBusy(true, "Backing up $done / $total...", done, total)
+                            }
+                        }
+                    }
+                }
+                val savedPath = result.getOrNull()
+                if (savedPath != null) {
+                    setBackupBusy(false, "Saved to $savedPath", 100, 100)
+                    Toast.makeText(this@SettingsActivity, "Saved to $savedPath", Toast.LENGTH_LONG).show()
+                } else {
+                    setBackupBusy(false, "Backup failed: ${result.exceptionOrNull()?.message}", 0, 1)
+                }
+            }
         }
 
         binding.settingsRestoreBtn.setOnClickListener {
@@ -165,12 +190,18 @@ class SettingsActivity : AppCompatActivity() {
         }
 
         binding.settingsRoadmapText.text = """
-            • Per-creator folders — Group saved videos by creator.
-            • Auto-scroll carousel slides — Swipe horizontally through multi-photo posts.
+            • Biometric / PIN App Lock — Lock private vault on app open.
+            • Export selected videos to Download/TikVault/Exports/.
         """.trimIndent()
 
         binding.settingsChangelogText.text = """
-            v1.4.0 build 48+ (2026-12-08) - Current
+            v1.5.0 (Current)
+            • Long-press 2x Speed: Hold any playing video in Watch Feed for 2x playback speed; release to return to 1x.
+            • Per-Creator Folders: Tap "Creators" in Saved to browse and filter videos grouped by creator.
+            • Auto-Scroll Carousel Slides: Multi-photo posts auto-advance every ~2.2s and pause when you swipe.
+            • Download/TikVault/ Folders: Backups save directly to Download/TikVault/Backups/ and exported .txt links save to Download/TikVault/Links/ while keeping your main vault private.
+
+            v1.4.0 build 48+ (2026-12-08)
             - Version info: Settings now shows app version name + build number inside the APK.
             - Stability fix: resolved Download screen build crash ("unresolved b references") and restored APK build.
             - Feed fix: deleting a video no longer leaves a black screen; next video reattaches/plays safely.

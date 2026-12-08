@@ -55,6 +55,21 @@
             android:visibility="gone" />
 
         <TextView
+            android:id="@+id/speedIndicator"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_gravity="top|center_horizontal"
+            android:layout_marginTop="52dp"
+            android:background="#B3000000"
+            android:paddingHorizontal="14dp"
+            android:paddingVertical="6dp"
+            android:text="2x Speed"
+            android:textColor="#FFFFFF"
+            android:textSize="13sp"
+            android:textStyle="bold"
+            android:visibility="gone" />
+
+        <TextView
             android:id="@+id/heartPopView"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"

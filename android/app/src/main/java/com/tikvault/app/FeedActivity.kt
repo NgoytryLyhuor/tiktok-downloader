@@ -54,7 +54,9 @@ class FeedActivity : AppCompatActivity() {
     private var randomMode = false
     private var lastPositionSaveMs = 0L
     private var playingItemId: String? = null
+    private var holding2x = false
     private val seekHandler = Handler(Looper.getMainLooper())
+    private var autoSlideRunnable: Runnable? = null
     private var currentHolder: FeedAdapter.SlideVH? = null
 
     private val seekRunnable = object : Runnable {
@@ -169,6 +171,8 @@ class FeedActivity : AppCompatActivity() {
     }
 
     private fun playAt(position: Int) {
+        stopAutoSlide()
+        resetSpeed()
         currentIdx = position
         val item = items.getOrNull(position) ?: return
         binding.feedCounterText.text = "${position + 1} / ${items.size}"
@@ -228,6 +232,7 @@ class FeedActivity : AppCompatActivity() {
                 if (slides.size > 1) {
                     indicator.visibility = View.VISIBLE
                     indicator.text = "1 / ${slides.size}  ← swipe →"
+                    startAutoSlide(pager, slides.size)
                 } else {
                     indicator.visibility = View.GONE
                 }
@@ -235,6 +240,14 @@ class FeedActivity : AppCompatActivity() {
                 val cb = object : ViewPager2.OnPageChangeCallback() {
                     override fun onPageSelected(p: Int) {
                         if (slides.size > 1) indicator.text = "${p + 1} / ${slides.size}"
+                    }
+
+                    override fun onPageScrollStateChanged(state: Int) {
+                        if (state == ViewPager2.SCROLL_STATE_DRAGGING) {
+                            stopAutoSlide()
+                        } else if (state == ViewPager2.SCROLL_STATE_IDLE && slides.size > 1) {
+                            startAutoSlide(pager, slides.size)
+                        }
                     }
                 }
                 pager.registerOnPageChangeCallback(cb)
@@ -410,6 +423,8 @@ class FeedActivity : AppCompatActivity() {
     }
 
     override fun onPause() {
+        stopAutoSlide()
+        resetSpeed()
         saveCurrentPosition()
         seekHandler.removeCallbacks(seekRunnable)
         if (this::player.isInitialized) {
@@ -420,10 +435,42 @@ class FeedActivity : AppCompatActivity() {
     }
 
     override fun onDestroy() {
+        stopAutoSlide()
         saveCurrentPosition()
         seekHandler.removeCallbacks(seekRunnable)
         if (this::player.isInitialized) player.release()
         super.onDestroy()
+    }
+
+    private fun startAutoSlide(pager: ViewPager2, count: Int) {
+        stopAutoSlide()
+        if (count <= 1) return
+        val r = object : Runnable {
+            override fun run() {
+                if (isFinishing || isDestroyed || pager.visibility != View.VISIBLE) return
+                val next = (pager.currentItem + 1) % count
+                pager.setCurrentItem(next, true)
+                seekHandler.postDelayed(this, 2200L)
+            }
+        }
+        autoSlideRunnable = r
+        seekHandler.postDelayed(r, 2200L)
+    }
+
+    private fun stopAutoSlide() {
+        autoSlideRunnable?.let { seekHandler.removeCallbacks(it) }
+        autoSlideRunnable = null
+    }
+
+    private fun resetSpeed() {
+        holding2x = false
+        if (this::binding.isInitialized) {
+            binding.feedPager.isUserInputEnabled = true
+        }
+        currentHolder?.binding?.speedIndicator?.visibility = View.GONE
+        if (this::player.isInitialized) {
+            runCatching { player.setPlaybackSpeed(1.0f) }
+        }
     }
 
     inner class FeedAdapter : RecyclerView.Adapter<FeedAdapter.SlideVH>() {
@@ -441,6 +488,7 @@ class FeedActivity : AppCompatActivity() {
             b.feedCaptionText.text = item.title
             b.feedWmBadge.visibility = if (item.watermarked) View.VISIBLE else View.GONE
             b.feedSeekBar.progress = 0
+            b.speedIndicator.visibility = View.GONE
             b.feedPhotoPager.adapter = null
             b.feedPhotoPager.visibility = View.GONE
             b.feedPhotoIndicator.visibility = View.GONE
@@ -483,6 +531,14 @@ class FeedActivity : AppCompatActivity() {
                         return true
                     }
 
+                    override fun onLongPress(e: MotionEvent) {
+                        if (!player.isPlaying) return
+                        holding2x = true
+                        binding.feedPager.isUserInputEnabled = false
+                        player.setPlaybackSpeed(2.0f)
+                        b.speedIndicator.visibility = View.VISIBLE
+                    }
+
                     override fun onDoubleTap(e: MotionEvent): Boolean {
                         b.heartPopView.visibility = View.VISIBLE
                         b.heartPopView.scaleX = 0.5f
@@ -507,6 +563,10 @@ class FeedActivity : AppCompatActivity() {
             )
 
             b.playerView.setOnTouchListener { _, event ->
+                if ((event.actionMasked == MotionEvent.ACTION_UP || event.actionMasked == MotionEvent.ACTION_CANCEL) && holding2x) {
+                    resetSpeed()
+                    return@setOnTouchListener true
+                }
                 detector.onTouchEvent(event)
                 true
             }

@@ -161,4 +161,16 @@ class VaultRepositoryTest {
         val sourceSet = repo.getActiveSourceUrlSet()
         assertTrue(sourceSet.contains("https://www.tiktokv.com/share/video/7713230546045848852"))
     }
+
+    @Test
+    fun publicStorageHelper_formatsExpectedDownloadSubfolders() {
+        assertEquals(
+            "Download/TikVault/Backups/backup.zip",
+            PublicStorageHelper.displayPath(PublicStorageHelper.SUBFOLDER_BACKUPS, "backup.zip")
+        )
+        assertEquals(
+            "Download/TikVault/Links/links.txt",
+            PublicStorageHelper.displayPath(PublicStorageHelper.SUBFOLDER_LINKS, "links.txt")
+        )
+    }
 }

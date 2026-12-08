@@ -19,6 +19,7 @@ import androidx.fragment.app.Fragment
 import com.google.gson.Gson
 import com.google.gson.reflect.TypeToken
 import com.tikvault.app.MainActivity
+import com.tikvault.app.data.PublicStorageHelper
 import com.tikvault.app.databinding.FragmentTiktokBrowserBinding
 import java.io.File
 import java.text.SimpleDateFormat
@@ -198,9 +199,30 @@ class TikTokBrowserFragment : Fragment() {
                     (activity as? MainActivity)?.enqueueBackgroundDownload(urls)
                     Toast.makeText(requireContext(), "Queued ${urls.size} accumulated link(s)", Toast.LENGTH_SHORT).show()
                 } else {
-                    pendingGrabUrls = urls
                     val stamp = SimpleDateFormat("yyyyMMdd_HHmm", Locale.US).format(Date())
-                    saveTxtLauncher.launch("tiktok_links_${urls.size}_$stamp.txt")
+                    val filename = "tiktok_links_${urls.size}_$stamp.txt"
+                    viewLifecycleOwner.lifecycleScope.launch {
+                        val saved = withContext(Dispatchers.IO) {
+                            PublicStorageHelper.saveToDownloadsFolder(
+                                requireContext().applicationContext,
+                                PublicStorageHelper.SUBFOLDER_LINKS,
+                                filename,
+                                "text/plain"
+                            ) { out ->
+                                out.bufferedWriter().use { w ->
+                                    urls.forEach { u -> w.write(u); w.newLine() }
+                                }
+                            }
+                        }
+                        if (!isAdded) return@launch
+                        val path = saved.getOrNull()
+                        if (path != null) {
+                            Toast.makeText(requireContext(), "Saved ${urls.size} link(s) to $path", Toast.LENGTH_LONG).show()
+                        } else {
+                            pendingGrabUrls = urls
+                            saveTxtLauncher.launch(filename)
+                        }
+                    }
                 }
             }
         }
