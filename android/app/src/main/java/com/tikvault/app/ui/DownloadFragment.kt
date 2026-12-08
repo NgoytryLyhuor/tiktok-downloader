@@ -60,8 +60,8 @@ class DownloadFragment : Fragment() {
                 pendingFileLinks = emptyList()
                 binding.linksInput.setText(links.joinToString("\n"))
             }
-            b.downloadStatusText.visibility = View.VISIBLE
-            b.downloadStatusText.text = "Loaded ${links.size} TikTok link(s) from file. Tap Fetch & Save."
+            binding.downloadStatusText.visibility = View.VISIBLE
+            binding.downloadStatusText.text = "Loaded ${links.size} TikTok link(s) from file. Tap Fetch & Save."
         }
     }
 
@@ -83,7 +83,7 @@ class DownloadFragment : Fragment() {
             }
         }
 
-        b.clearInputBtn.setOnClickListener {
+        binding.clearInputBtn.setOnClickListener {
             if (binding.linksInput.text.isNullOrBlank() && pendingFileLinks.isEmpty()) return@setOnClickListener
             AlertDialog.Builder(requireContext())
                 .setTitle("Clear links?")
@@ -96,34 +96,34 @@ class DownloadFragment : Fragment() {
                 .show()
         }
 
-        b.startDownloadBtn.setOnClickListener {
+        binding.startDownloadBtn.setOnClickListener {
             val links = if (pendingFileLinks.isNotEmpty()) {
                 pendingFileLinks
             } else {
                 LinkExtractor.extractLinks(binding.linksInput.text?.toString().orEmpty())
             }
             if (links.isEmpty()) {
-                b.downloadStatusText.visibility = View.VISIBLE
-                b.downloadStatusText.text = "No valid TikTok links found."
+                binding.downloadStatusText.visibility = View.VISIBLE
+                binding.downloadStatusText.text = "No valid TikTok links found."
                 return@setOnClickListener
             }
             pendingFileLinks = emptyList()
             lastFailedFile = null
-            b.downloadRetryFailedBtn.visibility = View.GONE
+            binding.downloadRetryFailedBtn.visibility = View.GONE
             (activity as? MainActivity)?.enqueueBackgroundDownload(links)
         }
 
-        b.downloadCancelBtn.setOnClickListener {
+        binding.downloadCancelBtn.setOnClickListener {
             (activity as? MainActivity)?.cancelDownload()
-            b.downloadCancelBtn.isEnabled = false
-            b.downloadStatusText.visibility = View.VISIBLE
-            b.downloadStatusText.text = "Cancelling downloads..."
+            binding.downloadCancelBtn.isEnabled = false
+            binding.downloadStatusText.visibility = View.VISIBLE
+            binding.downloadStatusText.text = "Cancelling downloads..."
         }
 
-        b.downloadRetryFailedBtn.setOnClickListener {
+        binding.downloadRetryFailedBtn.setOnClickListener {
             val path = lastFailedFile
             if (path == null || !File(path).exists()) {
-                b.downloadRetryFailedBtn.visibility = View.GONE
+                binding.downloadRetryFailedBtn.visibility = View.GONE
                 Toast.makeText(requireContext(), "No failed links to retry.", Toast.LENGTH_SHORT).show()
                 return@setOnClickListener
             }
@@ -146,13 +146,13 @@ class DownloadFragment : Fragment() {
             val existingLinks = LinkExtractor.extractLinks(binding.linksInput.text?.toString().orEmpty())
             val merged = (existingLinks + pastedLinks).distinct()
             binding.linksInput.setText(merged.joinToString("\n"))
-            b.downloadStatusText.visibility = View.VISIBLE
-            b.downloadStatusText.text = "Pasted ${pastedLinks.size} TikTok link(s)."
+            binding.downloadStatusText.visibility = View.VISIBLE
+            binding.downloadStatusText.text = "Pasted ${pastedLinks.size} TikTok link(s)."
         } else {
             val current = binding.linksInput.text?.toString()?.trim().orEmpty()
             binding.linksInput.setText(if (current.isEmpty()) clipText else "$current\n$clipText")
-            b.downloadStatusText.visibility = View.VISIBLE
-            b.downloadStatusText.text = "Pasted clipboard text (no TikTok URL detected yet)."
+            binding.downloadStatusText.visibility = View.VISIBLE
+            binding.downloadStatusText.text = "Pasted clipboard text (no TikTok URL detected yet)."
         }
     }
 
@@ -164,13 +164,14 @@ class DownloadFragment : Fragment() {
                     File(path).readLines().map { it.trim() }.filter { it.isNotBlank() }
                 }.getOrDefault(emptyList())
             }
+            if (_binding == null || !isAdded) return@launch
             if (lines.isEmpty()) {
                 Toast.makeText(requireContext(), "No failed links to retry.", Toast.LENGTH_SHORT).show()
                 return@launch
             }
             (activity as? MainActivity)?.enqueueBackgroundDownload(lines)
-            b.downloadStatusText.visibility = View.VISIBLE
-            b.downloadStatusText.text = "Retrying ${lines.size} failed link(s)..."
+            binding.downloadStatusText.visibility = View.VISIBLE
+            binding.downloadStatusText.text = "Retrying ${lines.size} failed link(s)..."
         }
     }
 
