@@ -55,8 +55,8 @@ class SavedFragment : Fragment() {
     private var trashMode = false
     private var gridMode = false
     private var sortMode = SortMode.NEWEST
-    private var selectedCreator: String? = null
     private var pendingAuthorFilter: String? = null
+    private var skipNextResumeReload = false
     private var pendingExportLines: List<String> = emptyList()
 
     private val exportLauncher = registerForActivityResult(
@@ -224,8 +224,6 @@ class SavedFragment : Fragment() {
         })
 
         binding.sortBtn.text = "Sort: ${sortMode.label}"
-        binding.creatorsBtn.setOnClickListener { showCreatorFoldersDialog() }
-
         binding.sortBtn.setOnClickListener {
             sortMode = sortMode.next()
             binding.sortBtn.text = "Sort: ${sortMode.label}"
@@ -264,11 +262,16 @@ class SavedFragment : Fragment() {
             binding.searchSavedInput.setText(it)
             pendingAuthorFilter = null
         }
+        skipNextResumeReload = true
         reloadVault()
     }
 
     override fun onResume() {
         super.onResume()
+        if (skipNextResumeReload) {
+            skipNextResumeReload = false
+            return
+        }
         if (_binding != null) reloadVault()
     }
 
@@ -286,7 +289,7 @@ class SavedFragment : Fragment() {
         if (_binding == null || !isAdded) return
         viewLifecycleOwner.lifecycleScope.launch {
             val (active, trash) = withContext(Dispatchers.IO) {
-                repo.listActive() to repo.listTrash()
+                repo.listActiveAndTrash()
             }
             if (_binding == null || !isAdded) return@launch
             activeItems = active
@@ -317,8 +320,6 @@ class SavedFragment : Fragment() {
         }
         filteredItems = sorted.filter { item ->
             if (!trashMode && favOnly && !item.favorite) return@filter false
-            val creator = selectedCreator
-            if (!trashMode && creator != null && !item.author.equals(creator, ignoreCase = true)) return@filter false
             if (q.isNotBlank()) {
                 val hay = "${item.author} ${item.nickname} ${item.title}".lowercase()
                 if (!hay.contains(q)) return@filter false
@@ -331,34 +332,6 @@ class SavedFragment : Fragment() {
         binding.clearVaultBtn.text = if (trashMode) "Empty" else "Clear"
         adapter.submitList(filteredItems, trashMode)
         updateSelectionUi()
-    }
-
-    private fun showCreatorFoldersDialog() {
-        val grouped = activeItems
-            .groupBy { it.author.ifBlank { "@unknown" } }
-            .entries
-            .sortedByDescending { it.value.size }
-        if (grouped.isEmpty()) {
-            Toast.makeText(requireContext(), "No saved creators yet.", Toast.LENGTH_SHORT).show()
-            return
-        }
-        val labels = mutableListOf("All Creators (${activeItems.size})")
-        val authors = mutableListOf<String?>(null)
-        grouped.forEach { (author, list) ->
-            val mb = list.sumOf { it.sizeBytes } / (1024.0 * 1024.0)
-            labels.add(String.format(Locale.US, "%s  •  %d item(s)  •  %.1f MB", author, list.size, mb))
-            authors.add(author)
-        }
-        AlertDialog.Builder(requireContext())
-            .setTitle("Creator Folders")
-            .setItems(labels.toTypedArray()) { _, which ->
-                trashMode = false
-                selectedCreator = authors[which]
-                binding.creatorsBtn.text = selectedCreator ?: "Creators"
-                applyFilters()
-            }
-            .setNegativeButton("Close", null)
-            .show()
     }
 
     private fun applyViewMode() {

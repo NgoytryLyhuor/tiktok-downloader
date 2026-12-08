@@ -82,6 +82,15 @@ class VaultRepository(private val rootDir: File) {
     }
 
     @Synchronized
+    fun listActiveAndTrash(now: Long = System.currentTimeMillis()): Pair<List<VideoItem>, List<VideoItem>> {
+        purgeExpiredTrash(now)
+        val all = loadAllRaw()
+        val active = all.filter { it.deletedAt == null }.sortedByDescending { it.savedAt }
+        val trash = all.filter { it.deletedAt != null }.sortedByDescending { it.deletedAt }
+        return active to trash
+    }
+
+    @Synchronized
     fun listActive(now: Long = System.currentTimeMillis()): List<VideoItem> {
         purgeExpiredTrash(now)
         return loadAllRaw().filter { it.deletedAt == null }.sortedByDescending { it.savedAt }

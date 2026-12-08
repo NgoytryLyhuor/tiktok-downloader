@@ -467,7 +467,6 @@ class FeedActivity : AppCompatActivity() {
         if (this::binding.isInitialized) {
             binding.feedPager.isUserInputEnabled = true
         }
-        currentHolder?.binding?.speedIndicator?.visibility = View.GONE
         if (this::player.isInitialized) {
             runCatching { player.setPlaybackSpeed(1.0f) }
         }
@@ -488,7 +487,6 @@ class FeedActivity : AppCompatActivity() {
             b.feedCaptionText.text = item.title
             b.feedWmBadge.visibility = if (item.watermarked) View.VISIBLE else View.GONE
             b.feedSeekBar.progress = 0
-            b.speedIndicator.visibility = View.GONE
             b.feedPhotoPager.adapter = null
             b.feedPhotoPager.visibility = View.GONE
             b.feedPhotoIndicator.visibility = View.GONE
@@ -536,7 +534,6 @@ class FeedActivity : AppCompatActivity() {
                         holding2x = true
                         binding.feedPager.isUserInputEnabled = false
                         player.setPlaybackSpeed(2.0f)
-                        b.speedIndicator.visibility = View.VISIBLE
                     }
 
                     override fun onDoubleTap(e: MotionEvent): Boolean {

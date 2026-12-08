@@ -48,7 +48,7 @@ class VideoAdapter(
     private val thumbCache = object : LruCache<String, Bitmap>(16 * 1024 * 1024) {
         override fun sizeOf(key: String, value: Bitmap): Int = value.byteCount
     }
-    private val thumbExecutor = Executors.newFixedThreadPool(2)
+    private val thumbExecutor = Executors.newFixedThreadPool(4)
     private val mainHandler = Handler(Looper.getMainLooper())
 
     init {
@@ -248,11 +248,16 @@ class VideoAdapter(
 
     private fun bindAvatar(imageView: ImageView, item: VideoItem) {
         val avFile = repo.avatarFile(item)
-        if (avFile != null && avFile.exists()) {
+        if (avFile != null) {
             imageView.load(avFile) {
+                size(96, 96)
+                placeholder(android.R.drawable.sym_def_app_icon)
+                error(android.R.drawable.sym_def_app_icon)
                 transformations(CircleCropTransformation())
             }
-            imageView.setOnClickListener { onAvatar(item) }
+            imageView.setOnClickListener {
+                if (avFile.exists()) onAvatar(item) else onProfile(item)
+            }
         } else {
             imageView.setImageResource(android.R.drawable.sym_def_app_icon)
             imageView.setOnClickListener { onProfile(item) }

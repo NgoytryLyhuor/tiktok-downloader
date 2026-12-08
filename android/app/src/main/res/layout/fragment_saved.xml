@@ -117,28 +117,12 @@
                 android:orientation="horizontal">
 
                 <com.google.android.material.button.MaterialButton
-                    android:id="@+id/creatorsBtn"
+                    android:id="@+id/sortBtn"
                     style="@style/TikVault.OutlinedButton"
                     android:layout_width="0dp"
                     android:layout_height="34dp"
                     android:layout_marginEnd="6dp"
                     android:layout_weight="1"
-                    android:ellipsize="end"
-                    android:insetTop="0dp"
-                    android:insetBottom="0dp"
-                    android:maxLines="1"
-                    android:minWidth="0dp"
-                    android:paddingHorizontal="8dp"
-                    android:paddingVertical="0dp"
-                    android:text="Creators"
-                    android:textSize="11.5sp" />
-
-                <com.google.android.material.button.MaterialButton
-                    android:id="@+id/sortBtn"
-                    style="@style/TikVault.OutlinedButton"
-                    android:layout_width="wrap_content"
-                    android:layout_height="34dp"
-                    android:layout_marginEnd="6dp"
                     android:insetTop="0dp"
                     android:insetBottom="0dp"
                     android:minWidth="0dp"
