@@ -131,12 +131,13 @@ class SavedFragment : Fragment() {
                         .setTitle("Move to Trash?")
                         .setMessage("Video stays in Trash for 7 days before permanent deletion.")
                         .setPositiveButton("Move to Trash") { _, _ ->
+                            val now = System.currentTimeMillis()
                             activeItems = activeItems.filterNot { it.id == item.id }
-                            trashItems = listOf(item.copy(deletedAt = System.currentTimeMillis())) + trashItems
+                            trashItems = listOf(item.copy(deletedAt = now)) + trashItems
                             updateStatsHeader()
                             applyFilters()
                             viewLifecycleOwner.lifecycleScope.launch(Dispatchers.IO) {
-                                repo.softDelete(item.id)
+                                repo.softDelete(item.id, now)
                             }
                         }
                         .setNegativeButton("Cancel", null)
@@ -166,8 +167,12 @@ class SavedFragment : Fragment() {
                     .setTitle("Empty Trash?")
                     .setMessage("Permanently delete all videos in Trash?")
                     .setPositiveButton("Delete All") { _, _ ->
-                        repo.emptyTrash()
-                        reloadVault()
+                        trashItems = emptyList()
+                        updateStatsHeader()
+                        applyFilters()
+                        viewLifecycleOwner.lifecycleScope.launch(Dispatchers.IO) {
+                            repo.emptyTrash()
+                        }
                     }
                     .setNegativeButton("Cancel", null)
                     .show()
@@ -177,8 +182,15 @@ class SavedFragment : Fragment() {
                     .setTitle("Move all to Trash?")
                     .setMessage("All saved videos will stay in Trash for 7 days.")
                     .setPositiveButton("Move All") { _, _ ->
-                        repo.softDeleteAll()
-                        reloadVault()
+                        val now = System.currentTimeMillis()
+                        val moved = activeItems.map { it.copy(deletedAt = now) }
+                        activeItems = emptyList()
+                        trashItems = moved + trashItems
+                        updateStatsHeader()
+                        applyFilters()
+                        viewLifecycleOwner.lifecycleScope.launch(Dispatchers.IO) {
+                            repo.softDeleteAll(now)
+                        }
                     }
                     .setNegativeButton("Cancel", null)
                     .show()
