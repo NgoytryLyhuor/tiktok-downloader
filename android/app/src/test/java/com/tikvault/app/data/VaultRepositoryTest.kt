@@ -98,6 +98,25 @@ class VaultRepositoryTest {
     }
 
     @Test
+    fun emptyTrash_deletesCarouselSlidesAndReturnsCount() {
+        val repo = VaultRepository(tempFolder.newFolder("trashSlides"))
+        val main = File(repo.videosDir, "c_1.jpg").apply { writeBytes(byteArrayOf(1, 2)) }
+        val slide = File(repo.videosDir, "c_1_slide_1.jpg").apply { writeBytes(byteArrayOf(3, 4, 5)) }
+        repo.upsertVideo(
+            VideoItem(
+                id = "c1", author = "@c", nickname = "C", title = "Carousel",
+                quality = "PHOTO", filename = main.name, extraImages = listOf(slide.name)
+            )
+        )
+        repo.softDelete("c1")
+        assertEquals(5L, repo.trashSizeBytes())
+        assertEquals(1, repo.emptyTrash())
+        assertFalse(main.exists())
+        assertFalse(slide.exists())
+        assertEquals(0, repo.listTrash().size)
+    }
+
+    @Test
     fun batchUpsert100Items_completesQuicklyAndDeduplicates() {
         val repo = VaultRepository(tempFolder.newFolder("batch100"))
         val t0 = System.currentTimeMillis()

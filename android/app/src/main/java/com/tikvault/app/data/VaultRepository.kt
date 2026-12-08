@@ -49,7 +49,7 @@ class VaultRepository(private val rootDir: File) {
         val removedItems = mutableListOf<VideoItem>()
         for (item in items) {
             if (item.deletedAt != null && item.deletedAt <= cutoff) {
-                File(videosDir, item.filename).delete()
+                deleteMediaFiles(item)
                 removedItems.add(item)
                 removed++
             } else {
@@ -132,20 +132,34 @@ class VaultRepository(private val rootDir: File) {
         val target = items.find { it.id == id }
         val remaining = items.filterNot { it.id == id }
         target?.let {
-            File(videosDir, it.filename).delete()
+            deleteMediaFiles(it)
             deleteAvatarIfUnused(it.avatarFile, remaining)
         }
         saveAllRaw(remaining)
     }
 
+    private fun deleteMediaFiles(item: VideoItem) {
+        File(videosDir, item.filename).delete()
+        item.extraImages.forEach { File(videosDir, it).delete() }
+    }
+
     @Synchronized
-    fun emptyTrash() {
+    fun trashSizeBytes(): Long {
+        return loadAllRaw().filter { it.deletedAt != null }.sumOf { item ->
+            File(videosDir, item.filename).length() +
+                item.extraImages.sumOf { File(videosDir, it).length() }
+        }
+    }
+
+    /** Permanently deletes every item in Trash. Returns the number of items removed. */
+    @Synchronized
+    fun emptyTrash(): Int {
         val items = loadAllRaw()
         val kept = mutableListOf<VideoItem>()
         val removedItems = mutableListOf<VideoItem>()
         for (it in items) {
             if (it.deletedAt != null) {
-                File(videosDir, it.filename).delete()
+                deleteMediaFiles(it)
                 removedItems.add(it)
             } else {
                 kept.add(it)
@@ -155,6 +169,7 @@ class VaultRepository(private val rootDir: File) {
             removedItems.forEach { deleteAvatarIfUnused(it.avatarFile, kept) }
         }
         saveAllRaw(kept)
+        return removedItems.size
     }
 
     fun videoFile(item: VideoItem): File = File(videosDir, item.filename)

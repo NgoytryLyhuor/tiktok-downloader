@@ -95,14 +95,15 @@ class MainActivity : AppCompatActivity() {
         val queueFile = File(queueDir, "queue_${UUID.randomUUID()}.txt")
         queueFile.writeText(urls.joinToString("\n"))
 
+        val wifiOnly = SettingsActivity.isWifiOnly(this)
         val constraints = Constraints.Builder()
-            .setRequiredNetworkType(NetworkType.CONNECTED)
+            .setRequiredNetworkType(if (wifiOnly) NetworkType.UNMETERED else NetworkType.CONNECTED)
             .build()
 
         val req = OneTimeWorkRequestBuilder<DownloadWorker>()
             .setInputData(workDataOf(DownloadWorker.KEY_QUEUE_FILE to queueFile.absolutePath))
             .setConstraints(constraints)
-            .setBackoffCriteria(BackoffPolicy.LINEAR, 10, TimeUnit.SECONDS)
+            .setBackoffCriteria(BackoffPolicy.EXPONENTIAL, 30, TimeUnit.SECONDS)
             .build()
 
         // APPEND_OR_REPLACE keeps batches serial: a new batch waits behind the current one.

@@ -24,6 +24,10 @@ class SettingsActivity : AppCompatActivity() {
     companion object {
         const val PREFS_THEME = "tikvault_theme_prefs"
         const val KEY_DARK_MODE = "dark_mode"
+        const val KEY_WIFI_ONLY = "wifi_only"
+
+        fun isWifiOnly(context: Context): Boolean =
+            context.getSharedPreferences(PREFS_THEME, Context.MODE_PRIVATE).getBoolean(KEY_WIFI_ONLY, false)
 
         fun applySavedTheme(context: Context) {
             val prefs = context.getSharedPreferences(PREFS_THEME, Context.MODE_PRIVATE)
@@ -130,6 +134,35 @@ class SettingsActivity : AppCompatActivity() {
 
         binding.checkUpdateBtn.setOnClickListener { checkForAppUpdate() }
 
+        val wifiOnly = prefs.getBoolean(KEY_WIFI_ONLY, false)
+        binding.wifiOnlySwitch.isChecked = wifiOnly
+        updateWifiSubtitle(wifiOnly)
+        binding.wifiOnlySwitch.setOnCheckedChangeListener { _, checked ->
+            prefs.edit().putBoolean(KEY_WIFI_ONLY, checked).apply()
+            updateWifiSubtitle(checked)
+            Toast.makeText(this, if (checked) "New downloads will wait for Wi-Fi" else "Downloads can use mobile data", Toast.LENGTH_SHORT).show()
+        }
+
+        binding.emptyTrashBtn.setOnClickListener {
+            val count = repo.listTrash().size
+            if (count == 0) {
+                Toast.makeText(this, "Trash is already empty.", Toast.LENGTH_SHORT).show()
+                return@setOnClickListener
+            }
+            android.app.AlertDialog.Builder(this)
+                .setTitle("Empty Trash?")
+                .setMessage("Permanently delete $count item(s) in Trash? This cannot be undone.")
+                .setPositiveButton("Delete Forever") { _, _ ->
+                    lifecycleScope.launch {
+                        val removed = withContext(Dispatchers.IO) { repo.emptyTrash() }
+                        Toast.makeText(this@SettingsActivity, "Deleted $removed item(s) forever", Toast.LENGTH_SHORT).show()
+                        refreshSummary()
+                    }
+                }
+                .setNegativeButton("Cancel", null)
+                .show()
+        }
+
         binding.settingsRoadmapText.text = """
             • Per-creator folders — Group saved videos by creator.
             • Auto-scroll carousel slides — Swipe horizontally through multi-photo posts.
@@ -204,10 +237,22 @@ class SettingsActivity : AppCompatActivity() {
         }
     }
 
+    private fun updateWifiSubtitle(wifiOnly: Boolean) {
+        binding.wifiOnlySubtitle.text = if (wifiOnly) "Downloads wait for Wi-Fi (saves mobile data)" else "Downloads use Wi-Fi or mobile data"
+    }
+
     private fun refreshSummary() {
         val active = repo.listActive()
         val mb = active.sumOf { it.sizeBytes } / (1024.0 * 1024.0)
         binding.backupVaultSummary.text = String.format("%d video(s) • %.1f MB ready to backup", active.size, mb)
+        val trashCount = repo.listTrash().size
+        val trashMb = repo.trashSizeBytes() / (1024.0 * 1024.0)
+        binding.trashSummaryText.text = if (trashCount == 0) {
+            "Trash is empty"
+        } else {
+            String.format("%d item(s) • %.1f MB • auto-deletes after 7 days", trashCount, trashMb)
+        }
+        binding.emptyTrashBtn.isEnabled = trashCount > 0
     }
 
     private fun setBackupBusy(busy: Boolean, text: String, done: Int, total: Int) {

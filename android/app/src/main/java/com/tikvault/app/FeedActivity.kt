@@ -11,6 +11,7 @@ import android.view.LayoutInflater
 import android.view.MotionEvent
 import android.view.View
 import android.view.ViewGroup
+import android.widget.ImageView
 import android.widget.SeekBar
 import android.widget.Toast
 import androidx.appcompat.app.AppCompatActivity
@@ -169,25 +170,33 @@ class FeedActivity : AppCompatActivity() {
             if (isPhoto) {
                 vh.binding.playerView.player = null
                 vh.binding.playerView.visibility = View.GONE
-                vh.binding.feedPhotoView.visibility = View.VISIBLE
                 vh.binding.feedSeekBar.visibility = View.GONE
                 val slides = (listOf(file) + item.extraImages.map { name -> File(repo.videosDir, name) })
                     .filter { f -> f.exists() && f.length() > 0L }
-                var slideIdx = 0
-                vh.binding.feedPhotoView.load(slides.firstOrNull() ?: file)
+                    .ifEmpty { listOf(file) }
+                val pager = vh.binding.feedPhotoPager
+                pager.visibility = View.VISIBLE
+                pager.adapter = PhotoPagerAdapter(slides)
+                pager.offscreenPageLimit = 1
+                val indicator = vh.binding.feedPhotoIndicator
                 if (slides.size > 1) {
-                    binding.feedCounterText.text = "${position + 1} / ${items.size} • 1/${slides.size}"
-                    vh.binding.feedPhotoView.setOnClickListener {
-                        slideIdx = (slideIdx + 1) % slides.size
-                        vh.binding.feedPhotoView.load(slides[slideIdx])
-                        binding.feedCounterText.text = "${position + 1} / ${items.size} • ${slideIdx + 1}/${slides.size}"
-                    }
+                    indicator.visibility = View.VISIBLE
+                    indicator.text = "1 / ${slides.size}  ← swipe →"
                 } else {
-                    vh.binding.feedPhotoView.setOnClickListener(null)
+                    indicator.visibility = View.GONE
                 }
+                (pager.getTag(R.id.feedPhotoPager) as? ViewPager2.OnPageChangeCallback)?.let { pager.unregisterOnPageChangeCallback(it) }
+                val cb = object : ViewPager2.OnPageChangeCallback() {
+                    override fun onPageSelected(p: Int) {
+                        if (slides.size > 1) indicator.text = "${p + 1} / ${slides.size}"
+                    }
+                }
+                pager.registerOnPageChangeCallback(cb)
+                pager.setTag(R.id.feedPhotoPager, cb)
             } else {
-                vh.binding.feedPhotoView.setOnClickListener(null)
-                vh.binding.feedPhotoView.visibility = View.GONE
+                vh.binding.feedPhotoPager.adapter = null
+                vh.binding.feedPhotoPager.visibility = View.GONE
+                vh.binding.feedPhotoIndicator.visibility = View.GONE
                 vh.binding.playerView.visibility = View.VISIBLE
                 vh.binding.feedSeekBar.visibility = View.VISIBLE
                 vh.binding.playerView.player = player
@@ -337,6 +346,9 @@ class FeedActivity : AppCompatActivity() {
             b.feedCaptionText.text = item.title
             b.feedWmBadge.visibility = if (item.watermarked) View.VISIBLE else View.GONE
             b.feedSeekBar.progress = 0
+            b.feedPhotoPager.adapter = null
+            b.feedPhotoPager.visibility = View.GONE
+            b.feedPhotoIndicator.visibility = View.GONE
 
             val avFile = repo.avatarFile(item)
             if (avFile != null && avFile.exists()) {
@@ -395,10 +407,6 @@ class FeedActivity : AppCompatActivity() {
                 detector.onTouchEvent(event)
                 true
             }
-            b.feedPhotoView.setOnTouchListener { _, event ->
-                detector.onTouchEvent(event)
-                true
-            }
 
             b.feedSeekBar.setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
                 override fun onProgressChanged(sb: SeekBar?, progress: Int, fromUser: Boolean) {
@@ -412,6 +420,25 @@ class FeedActivity : AppCompatActivity() {
         }
 
         inner class SlideVH(val binding: ItemFeedSlideBinding) : RecyclerView.ViewHolder(binding.root)
+    }
+
+    private class PhotoPagerAdapter(private val files: List<File>) : RecyclerView.Adapter<PhotoPagerAdapter.PhotoVH>() {
+        class PhotoVH(val image: ImageView) : RecyclerView.ViewHolder(image)
+
+        override fun onCreateViewHolder(parent: ViewGroup, viewType: Int): PhotoVH {
+            val iv = ImageView(parent.context).apply {
+                layoutParams = ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT)
+                scaleType = ImageView.ScaleType.FIT_CENTER
+                contentDescription = "Saved photo"
+            }
+            return PhotoVH(iv)
+        }
+
+        override fun getItemCount(): Int = files.size
+
+        override fun onBindViewHolder(holder: PhotoVH, position: Int) {
+            holder.image.load(files[position])
+        }
     }
 }
 
