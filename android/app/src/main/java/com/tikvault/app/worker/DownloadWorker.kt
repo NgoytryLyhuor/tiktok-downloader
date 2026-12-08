@@ -77,7 +77,7 @@ class DownloadWorker(
         try {
             setForeground(createForegroundInfo(0, urls.size, "Starting fast parallel download..."))
 
-            val concurrency = Semaphore(4)
+            val concurrency = Semaphore(3)
             coroutineScope {
                 urls.map { url ->
                     async(Dispatchers.IO) {
@@ -234,7 +234,13 @@ class DownloadWorker(
         }
     }
 
+    private var lastProgressAtMs: Long = 0L
+
     private fun reportProgress(done: Int, total: Int, saved: Int, skipped: Int, failed: Int, current: String) {
+        val now = System.currentTimeMillis()
+        val finished = total > 0 && done >= total
+        if (!finished && now - lastProgressAtMs < 350L) return
+        lastProgressAtMs = now
         setProgressAsync(
             workDataOf(
                 KEY_DONE to done,
@@ -245,6 +251,8 @@ class DownloadWorker(
                 KEY_CURRENT to current
             )
         )
+        // Keep the foreground notification in sync with the latest state.
+        runCatching { setForegroundAsync(createForegroundInfo(done, total, current)) }
     }
 
     private fun writeFailedFile(failedUrls: List<String>): String {

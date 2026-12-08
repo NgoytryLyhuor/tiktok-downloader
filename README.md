@@ -1,4 +1,4 @@
-﻿# TikVault — Private TikTok Downloader
+# TikVault — Private TikTok Downloader
 
 TikVault is a private, mobile-friendly TikTok downloader with an offline vault. It includes:
 

@@ -58,13 +58,14 @@ class FeedActivity : AppCompatActivity() {
 
     private val seekRunnable = object : Runnable {
         override fun run() {
+            if (!this@FeedActivity::player.isInitialized) return
             val holder = currentHolder
             if (holder != null && player.duration > 0) {
                 val pct = ((player.currentPosition * 1000L) / player.duration).toInt().coerceIn(0, 1000)
                 holder.binding.feedSeekBar.progress = pct
             }
             val now = System.currentTimeMillis()
-            if (now - lastPositionSaveMs > SAVE_INTERVAL_MS) {
+            if (player.isPlaying && now - lastPositionSaveMs > SAVE_INTERVAL_MS) {
                 saveCurrentPosition()
             }
             seekHandler.postDelayed(this, 100L)

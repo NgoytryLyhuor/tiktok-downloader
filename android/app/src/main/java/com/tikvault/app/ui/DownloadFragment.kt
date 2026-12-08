@@ -60,8 +60,8 @@ class DownloadFragment : Fragment() {
                 pendingFileLinks = emptyList()
                 binding.linksInput.setText(links.joinToString("\n"))
             }
-            binding.downloadStatusText.visibility = View.VISIBLE
-            binding.downloadStatusText.text = "Loaded ${links.size} TikTok link(s) from file. Tap Fetch & Save."
+            b.downloadStatusText.visibility = View.VISIBLE
+            b.downloadStatusText.text = "Loaded ${links.size} TikTok link(s) from file. Tap Fetch & Save."
         }
     }
 
@@ -83,7 +83,7 @@ class DownloadFragment : Fragment() {
             }
         }
 
-        binding.clearInputBtn.setOnClickListener {
+        b.clearInputBtn.setOnClickListener {
             if (binding.linksInput.text.isNullOrBlank() && pendingFileLinks.isEmpty()) return@setOnClickListener
             AlertDialog.Builder(requireContext())
                 .setTitle("Clear links?")
@@ -96,29 +96,39 @@ class DownloadFragment : Fragment() {
                 .show()
         }
 
-        binding.startDownloadBtn.setOnClickListener {
+        b.startDownloadBtn.setOnClickListener {
             val links = if (pendingFileLinks.isNotEmpty()) {
                 pendingFileLinks
             } else {
                 LinkExtractor.extractLinks(binding.linksInput.text?.toString().orEmpty())
             }
             if (links.isEmpty()) {
-                binding.downloadStatusText.visibility = View.VISIBLE
-                binding.downloadStatusText.text = "No valid TikTok links found."
+                b.downloadStatusText.visibility = View.VISIBLE
+                b.downloadStatusText.text = "No valid TikTok links found."
                 return@setOnClickListener
             }
             pendingFileLinks = emptyList()
+            lastFailedFile = null
+            b.downloadRetryFailedBtn.visibility = View.GONE
             (activity as? MainActivity)?.enqueueBackgroundDownload(links)
         }
 
-        binding.downloadCancelBtn.setOnClickListener {
+        b.downloadCancelBtn.setOnClickListener {
             (activity as? MainActivity)?.cancelDownload()
-            binding.downloadCancelBtn.isEnabled = false
-            binding.downloadStatusText.visibility = View.VISIBLE
-            binding.downloadStatusText.text = "Cancelling downloads..."
+            b.downloadCancelBtn.isEnabled = false
+            b.downloadStatusText.visibility = View.VISIBLE
+            b.downloadStatusText.text = "Cancelling downloads..."
         }
 
-        binding.downloadRetryFailedBtn.setOnClickListener { retryFailed() }
+        b.downloadRetryFailedBtn.setOnClickListener {
+            val path = lastFailedFile
+            if (path == null || !File(path).exists()) {
+                b.downloadRetryFailedBtn.visibility = View.GONE
+                Toast.makeText(requireContext(), "No failed links to retry.", Toast.LENGTH_SHORT).show()
+                return@setOnClickListener
+            }
+            retryFailed()
+        }
 
         val workId = observedWorkId ?: (activity as? MainActivity)?.lastWorkId
         workId?.let { observeWork(it) }
@@ -136,13 +146,13 @@ class DownloadFragment : Fragment() {
             val existingLinks = LinkExtractor.extractLinks(binding.linksInput.text?.toString().orEmpty())
             val merged = (existingLinks + pastedLinks).distinct()
             binding.linksInput.setText(merged.joinToString("\n"))
-            binding.downloadStatusText.visibility = View.VISIBLE
-            binding.downloadStatusText.text = "Pasted ${pastedLinks.size} TikTok link(s)."
+            b.downloadStatusText.visibility = View.VISIBLE
+            b.downloadStatusText.text = "Pasted ${pastedLinks.size} TikTok link(s)."
         } else {
             val current = binding.linksInput.text?.toString()?.trim().orEmpty()
             binding.linksInput.setText(if (current.isEmpty()) clipText else "$current\n$clipText")
-            binding.downloadStatusText.visibility = View.VISIBLE
-            binding.downloadStatusText.text = "Pasted clipboard text (no TikTok URL detected yet)."
+            b.downloadStatusText.visibility = View.VISIBLE
+            b.downloadStatusText.text = "Pasted clipboard text (no TikTok URL detected yet)."
         }
     }
 
@@ -159,8 +169,8 @@ class DownloadFragment : Fragment() {
                 return@launch
             }
             (activity as? MainActivity)?.enqueueBackgroundDownload(lines)
-            binding.downloadStatusText.visibility = View.VISIBLE
-            binding.downloadStatusText.text = "Retrying ${lines.size} failed link(s)..."
+            b.downloadStatusText.visibility = View.VISIBLE
+            b.downloadStatusText.text = "Retrying ${lines.size} failed link(s)..."
         }
     }
 
@@ -168,9 +178,10 @@ class DownloadFragment : Fragment() {
         observedWorkId = workId
         if (_binding == null || !isAdded) return
 
-        WorkManager.getInstance(requireContext())
-            .getWorkInfoByIdLiveData(workId)
-            .observe(viewLifecycleOwner) { info ->
+        val liveData = WorkManager.getInstance(requireContext()).getWorkInfoByIdLiveData(workId)
+        liveData.removeObservers(viewLifecycleOwner)
+        liveData.observe(viewLifecycleOwner) { info ->
+                val b = _binding ?: return@observe
                 if (info == null) return@observe
                 val data = if (info.state == WorkInfo.State.SUCCEEDED) info.outputData else info.progress
                 val done = data.getInt(DownloadWorker.KEY_DONE, 0)
@@ -180,23 +191,23 @@ class DownloadFragment : Fragment() {
                 val failed = data.getInt(DownloadWorker.KEY_FAILED, 0)
                 val current = data.getString(DownloadWorker.KEY_CURRENT).orEmpty()
 
-                binding.downloadProgress.visibility = View.VISIBLE
-                binding.downloadStatusText.visibility = View.VISIBLE
+                b.downloadProgress.visibility = View.VISIBLE
+                b.downloadStatusText.visibility = View.VISIBLE
                 if (total > 0) {
-                    binding.downloadProgress.max = total
-                    binding.downloadProgress.progress = done
+                    b.downloadProgress.max = total
+                    b.downloadProgress.progress = done
                 }
                 if (current.isNotBlank()) {
-                    binding.downloadStatusText.text = "$done/$total • $current"
+                    b.downloadStatusText.text = "$done/$total • $current"
                 }
-                binding.downloadCountsText.visibility = View.VISIBLE
-                binding.downloadCountsText.text = "Saved $saved • Skipped $skipped • Failed $failed"
+                b.downloadCountsText.visibility = View.VISIBLE
+                b.downloadCountsText.text = "Saved $saved • Skipped $skipped • Failed $failed"
 
                 val running = info.state == WorkInfo.State.RUNNING || info.state == WorkInfo.State.ENQUEUED
-                binding.startDownloadBtn.isEnabled = !running
-                binding.clearInputBtn.isEnabled = !running
-                binding.downloadCancelBtn.visibility = if (running) View.VISIBLE else View.GONE
-                binding.downloadCancelBtn.isEnabled = running
+                b.startDownloadBtn.isEnabled = !running
+                b.clearInputBtn.isEnabled = !running
+                b.downloadCancelBtn.visibility = if (running) View.VISIBLE else View.GONE
+                b.downloadCancelBtn.isEnabled = running
 
                 val failedFile = info.outputData.getString(DownloadWorker.KEY_FAILED_FILE)
                 if (!failedFile.isNullOrBlank() && File(failedFile).exists()) {
@@ -204,7 +215,7 @@ class DownloadFragment : Fragment() {
                 }
                 val finished = info.state == WorkInfo.State.SUCCEEDED || info.state == WorkInfo.State.FAILED
                 val retryPath = lastFailedFile
-                binding.downloadRetryFailedBtn.visibility = if (
+                b.downloadRetryFailedBtn.visibility = if (
                     finished && failed > 0 && retryPath != null && File(retryPath).exists()
                 ) View.VISIBLE else View.GONE
             }

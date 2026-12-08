@@ -30,6 +30,9 @@ import java.util.Locale
 
 class SavedFragment : Fragment() {
 
+    private val searchHandler = android.os.Handler(android.os.Looper.getMainLooper())
+    private var searchRunnable: Runnable? = null
+
     private enum class SortMode(val label: String) {
         NEWEST("Newest"),
         OLDEST("Oldest"),
@@ -178,7 +181,12 @@ class SavedFragment : Fragment() {
 
         binding.searchSavedInput.addTextChangedListener(object : TextWatcher {
             override fun beforeTextChanged(s: CharSequence?, start: Int, count: Int, after: Int) {}
-            override fun onTextChanged(s: CharSequence?, start: Int, before: Int, count: Int) { applyFilters() }
+            override fun onTextChanged(s: CharSequence?, start: Int, before: Int, count: Int) {
+                searchRunnable?.let { searchHandler.removeCallbacks(it) }
+                val r = Runnable { if (_binding != null) applyFilters() }
+                searchRunnable = r
+                searchHandler.postDelayed(r, 180L)
+            }
             override fun afterTextChanged(s: Editable?) {}
         })
 
@@ -241,12 +249,18 @@ class SavedFragment : Fragment() {
 
     fun reloadVault() {
         if (_binding == null || !isAdded) return
-        activeItems = repo.listActive()
-        trashItems = repo.listTrash()
-        val totalMb = activeItems.sumOf { it.sizeBytes } / (1024.0 * 1024.0)
-        binding.vaultStatsText.text = String.format("%d saved • %.1f MB private storage", activeItems.size, totalMb)
-        binding.trashToggleBtn.text = "Trash (${trashItems.size})"
-        applyFilters()
+        viewLifecycleOwner.lifecycleScope.launch {
+            val (active, trash) = withContext(Dispatchers.IO) {
+                repo.listActive() to repo.listTrash()
+            }
+            if (_binding == null || !isAdded) return@launch
+            activeItems = active
+            trashItems = trash
+            val totalMb = activeItems.sumOf { it.sizeBytes } / (1024.0 * 1024.0)
+            binding.vaultStatsText.text = String.format(Locale.US, "%d saved • %.1f MB private storage", activeItems.size, totalMb)
+            binding.trashToggleBtn.text = "Trash (${trashItems.size})"
+            applyFilters()
+        }
     }
 
     private fun applyFilters() {
@@ -395,6 +409,8 @@ class SavedFragment : Fragment() {
     }
 
     override fun onDestroyView() {
+        searchRunnable?.let { searchHandler.removeCallbacks(it) }
+        searchRunnable = null
         if (this::adapter.isInitialized) adapter.release()
         super.onDestroyView()
         _binding = null
