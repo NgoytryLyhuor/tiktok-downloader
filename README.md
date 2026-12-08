@@ -1,185 +1,81 @@
-# TikVault — Private TikTok Downloader
+# TikVault — Private TikTok Downloader & Offline Vault
 
-TikVault is a private, mobile-friendly TikTok downloader with an offline vault. It includes:
+[![Build Android APK](https://github.com/NgoytryLyhuor/tiktok-downloader/actions/workflows/build-apk.yml/badge.svg)](https://github.com/NgoytryLyhuor/tiktok-downloader/actions/workflows/build-apk.yml)
 
-- **Web PWA** (`public/`) for downloading and saving videos locally in the browser (IndexedDB)
-- **Android app** (`android/`) for grabbing TikTok links, downloading in the background, and watching saved videos offline
-- **Serverless API** (`api/`) used by the web app to resolve/download TikTok media
+**TikVault** is a fast, private TikTok downloader and offline media vault built for **Android** and **Web (PWA)**. Saved videos and photo carousels live inside private app/browser storage — **never** in your phone's public Gallery.
 
-> Use this project only for content you own or have permission to download. Respect TikTok’s terms and local copyright laws.
+- **Web PWA (`public/`):** [https://private-tiktok-downloader.vercel.app](https://private-tiktok-downloader.vercel.app) (IndexedDB offline vault)
+- **Android App (`android/`):** Native Kotlin app with background screen-off downloads, ExoPlayer vertical feed, and iOS Liquid Glass UI
+- **Serverless API (`api/`):** Vercel endpoints with rate-limit retry, `12s`–`30s` timeouts, and SSRF protection
 
-## Features
+> Use this project only for content you own or have permission to download. Respect TikTok's terms and local copyright laws.
 
-### Download
-- Single-link download (paste a TikTok URL)
-- Batch download (paste multiple links or upload a `.txt` file)
-- Accepts TikTok `/video/` and `/photo/` (carousel) links
-- Photo/carousel posts are saved as images (`PHOTO`)
-- Quality detection (HD/SD) and honest watermark fallback label (`WM` when only watermarked stream is available)
-- Background download queue with progress, cancel, retry-failed, and duplicate skipping
-- Android network-aware retries with backoff (WorkManager, connected-network constraint)
+---
 
-### Offline vault
-- Saves videos/files locally (private app/browser storage)
-- Offline playback (Watch Feed) and local thumbnails
-- Grid/List library view
-- Search, Favorites, Trash (soft delete), restore/empty trash
-- Sort by Newest / Oldest / Author / Largest
-- Bulk select: favorite, move to trash, export selected links (`.txt`)
-- Share/export a saved video out of the app (Android share sheet)
-- Backup & restore (`.zip`) with metadata parity (`cover`, `avatarUrl`, `watermarked`, etc.)
-- Zip-slip protection when restoring backups
-- Creator avatar dedupe/cache (avoid repeated avatar downloads/storage)
+## Key Features
 
-### Player / UX
-- Watch Feed with play/pause, seek, mute
-- Playback resume (continues near last position)
-- Shuffle and Auto-next
-- Caption/description hidden by default (tap `i` to show) so the video stays unobstructed
-- Android feed layout handles edge-to-edge/status-bar insets (tested target: OPPO Find X6 class devices)
-- Profile popup and full-screen avatar viewer
+### Downloading & Speed
+- **1-Tap `Paste` + `.txt` Upload:** Paste single/multiple links in one tap, share directly from TikTok, or upload large TikTok data-export `.txt` files (`Like_List.txt`, `Favorite_Videos.txt`).
+- **Supports `tiktok.com` & `tiktokv.com`:** Full support for `/video/`, `/photo/` carousels, `vt.tiktok.com` short links, and `tiktokv.com/share/video/...` export links.
+- **Fast Pre-Scan & Persistent `UrlIdCache`:** Re-uploading a 4,000+ link `.txt` skips already-saved videos locally in milliseconds and queues only new links.
+- **Low-Data HTTP `Range` Resume:** Interrupted HD downloads resume from `.part` temp files (`206 Partial Content`) instead of re-downloading from byte `0`.
+- **Smart Concurrency & Pacing:** 3–4 concurrent MP4 streams with `1.1s` API resolve pacing and automatic `429`/rate-limit retry.
+- **Quality & Watermark Transparency:** Prefers HD no-watermark (`hdplay`), falls back to SD (`play`), and badges `WM` only when forced to use a watermarked stream.
 
-### Android grabber
-- Built-in TikTok WebView tab
-- Grab visible `/video/` and `/photo/` links
-- Accumulates/dedupes grabbed links across grabs
-- Share a TikTok link into TikVault (Android share intent)
+### Offline Vault & Watch Feed
+- **Full-Screen Vertical Feed (`ExoPlayer` + `ViewPager2`):** Smooth swipe between saved videos and photo posts, seek bar, tap to pause/play, double-tap or `♥` to favorite, `Caption` toggle, `Delete` to Trash, and `Random: ON/OFF` playback order.
+- **Multi-Photo Carousel Swipe:** Swipe **left / right** smoothly through all slides of saved photo posts.
+- **Auto-Stop Outside App:** Automatically pauses video and in-app browser playback when leaving the app or switching tabs.
+- **Library Management:** Grid / List toggle, live debounced search, Favorites filter, Sort (`Newest`, `Oldest`, `Author`, `Largest`), Bulk Select, `.txt` link export, and 7-day Trash.
+- **iOS Liquid Glass UI + Smooth Motion:** Lightweight translucent frost cards/bars with `1dp` specular borders, `DiffUtil` updates, and off-main-thread vault/trash operations.
 
-## Project structure
+### Settings (`⚙`) & Backup
+- **Dark / Light Mode** toggle.
+- **Wi-Fi Only Downloads** toggle (`NetworkType.UNMETERED`) to protect mobile data.
+- **Empty Trash Now** with item count & MB size summary.
+- **Vault Backup & Restore (`.zip`)** with live progress bar, metadata parity, and zip-slip protection.
+- **In-App Update Checker** checking GitHub Actions for newer APK builds.
+
+---
+
+## Project Structure
 
 ```text
 .
-├── api/                    # Vercel serverless functions
-│   ├── resolve.js          # Resolve TikTok URL -> media metadata/URL
-│   └── download.js         # Proxy/stream download with safe URL checks
-├── public/                 # Web PWA (static)
-│   ├── index.html          # Main UI
-│   ├── storage.js          # IndexedDB vault (videos + creators)
-│   ├── sw.js               # Service worker / app shell cache
-│   ├── manifest.webmanifest
-│   └── icon.svg
-├── android/                # Native Android app (Kotlin, Gradle)
-│   └── app/src/main/java/com/tikvault/app/
-├── tests/                  # Node/API tests
+├── api/                         # Vercel serverless functions
+│   ├── resolve.js               # TikWM resolver with retry, timeout, and carousel support
+│   └── download.js              # Safe streaming download proxy (SSRF + timeout guards)
+├── public/                      # Web PWA (IndexedDB vault + Service Worker)
+├── android/                     # Native Android app (Kotlin, Material 3, Media3, WorkManager)
+├── scripts/
+│   └── check_working_links.py   # Resumable CLI checker to filter working vs dead .txt links
+├── tests/
+│   ├── api.test.mjs             # Node built-in API unit tests (6/6)
+│   └── e2e.py                   # Playwright Web E2E & slow-case tests
 ├── .github/workflows/build-apk.yml
-├── vercel.json
 └── package.json
 ```
 
-## Web app (local dev)
+---
 
-### Requirements
-- Node.js `>= 20`
+## Development & Testing
 
-### Run
+### Web & API (`Node >= 20`)
 ```bash
-npm install -g vercel   # if you don't have it
-vercel dev
+npm test            # Run Node API unit tests (tests/api.test.mjs)
+python tests/e2e.py # Run Playwright headless browser E2E tests
+vercel dev          # Run local Web PWA + /api routes
 ```
 
-Or run with your preferred static + serverless dev setup. The UI is in `public/`, and it depends on `/api/resolve` and `/api/download`.
-
-Open the local URL shown by `vercel dev` (usually `http://localhost:3000`).
-
-### Tests
+### Filter Working Links from Large `.txt` Exports
 ```bash
-npm test
+python scripts/check_working_links.py "path/to/Like_List.txt"
 ```
+Saves `<name>_working.txt`, `<name>_failed.txt`, and resumes automatically from `<name>_progress.json`.
 
-`npm test` runs the Node API tests in `tests/api.test.mjs` (resolver/download behavior, SSRF guard, timeout handling, batch isolation case).
-
-## Android app
-
-### Stack
-- Kotlin + Android Views/ViewBinding
-- Min SDK 26 / Target SDK 34
-- WorkManager (background downloads)
-- Media3 ExoPlayer (feed playback)
-- OkHttp + Gson
-- Coil (avatars/thumbnails)
-
-### Local build (requires Android SDK/Gradle)
+### Android APK Build
 ```bash
 cd android
 gradle testDebugUnitTest assembleDebug
 ```
-
-APK output:
-```text
-android/app/build/outputs/apk/debug/app-debug.apk
-```
-
-> If you don’t have Android SDK/Gradle locally, use the GitHub Actions workflow (below).
-
-## CI / APK build (GitHub Actions)
-
-Workflow: `.github/workflows/build-apk.yml`
-
-Triggers:
-- Push to `main` (when `android/**` or the workflow changes)
-- Manual `workflow_dispatch`
-
-The workflow:
-1. Runs API tests (`npm test`)
-2. Runs Playwright web E2E (`python3 tests/e2e.py`)
-3. Runs Android unit tests and builds debug APK
-4. Uploads `TikVault-Android-APK` artifact
-
-## Stable Android signing (recommended)
-
-By default, CI falls back to the debug signing key if signing secrets are not configured. Debug-signed updates may require uninstall/reinstall (data loss risk), so back up first.
-
-To keep updates/install-over working (and keep private vault data + TikTok login), add these GitHub Actions repository secrets:
-
-- `KEYSTORE_BASE64` — base64 of your release `.jks` keystore
-- `KEYSTORE_PASSWORD`
-- `KEY_ALIAS`
-- `KEY_PASSWORD`
-
-The workflow writes `android/keystore.properties` and `android/keystore.jks` on the runner only, and removes them after the build. Keystore files are gitignored.
-
-## API notes
-
-### `POST /api/resolve`
-Resolves a TikTok URL and returns metadata/media info.
-
-Request body:
-```json
-{ "url": "https://www.tiktok.com/@user/video/..." }
-```
-
-Typical response fields:
-- `ok`, `id`, `title`, `author`, `nickname`, `avatar`, `cover`
-- `quality` (`HD` / `SD` / `PHOTO`)
-- `videoUrl` / `playUrl`
-- `images[]` (photo/carousel)
-- `watermarked` (true only when watermarked fallback is used)
-- `filename`, `sourceUrl`
-
-### `GET /api/download?url=...&filename=...`
-Streams the media file as an attachment. The endpoint validates upstream URLs and blocks local/private-network targets (basic SSRF protection).
-
-## PWA notes
-
-- Service worker caches the app shell (`/`, `index.html`, `storage.js`, manifest, icon)
-- API requests are not cached by the service worker
-- Share Target is configured in `manifest.webmanifest` (`GET /?url=...&text=...`)
-
-## Safety / privacy
-
-- Saved media is stored locally (browser IndexedDB / Android app private storage).
-- Backup ZIPs are created/exported by the user.
-- Restore validates ZIP entry paths to prevent Zip Slip.
-- Do not commit signing keys/secrets. (`*.jks`, `keystore.properties` are ignored)
-
-## Troubleshooting
-
-- **APK install won’t update / asks to uninstall:** the installed build and new build are signed with different keys (common when moving from debug to stable signing). Backup in-app data, uninstall old app, install new APK, then restore.
-- **TikTok resolve fails:** the upstream resolver may rate-limit or TikTok may change responses; retry later. Photo/video availability depends on the source post.
-- **Web download fails but resolve works:** check `/api/download` availability and network/CORS in dev/prod.
-- **PWA shows old UI:** hard refresh / reopen; service worker cache version is bumped in `public/sw.js`.
-
-## Disclaimer
-
-This project is for personal/private use and educational purposes. It is not affiliated with TikTok. You are responsible for how you use it.
-
+Every push to `main` automatically runs `npm test`, `tests/e2e.py`, Android unit tests (`VaultRepositoryTest`, `TikTokApiTest`), and builds `TikVault-Android-APK` in [GitHub Actions](https://github.com/NgoytryLyhuor/tiktok-downloader/actions/workflows/build-apk.yml).
