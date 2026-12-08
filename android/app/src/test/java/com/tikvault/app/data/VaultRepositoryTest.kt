@@ -141,7 +141,7 @@ class VaultRepositoryTest {
     @Test
     fun urlIdCache_persistsAndMatchesNormalizedUrls() {
         val repo = VaultRepository(tempFolder.newFolder("cacheTest"))
-        val norm = VaultRepository.normalizeCacheKey("https://vt.tiktok.com/ZSN12345/?_r=1#top")
+        val norm = VaultRepository.normalizeCacheKey("HTTPS://VT.TIKTOK.COM/ZSN12345/?_r=1#top")
         assertEquals("https://vt.tiktok.com/ZSN12345", norm)
 
         repo.saveUrlIdCache(mapOf(norm to "7713230546045848852"))

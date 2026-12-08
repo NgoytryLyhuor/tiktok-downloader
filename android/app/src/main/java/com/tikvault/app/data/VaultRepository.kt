@@ -23,10 +23,20 @@ class VaultRepository(private val rootDir: File) {
         const val SEVEN_DAYS_MS = 7L * 24L * 60L * 60L * 1000L
 
         fun normalizeCacheKey(rawUrl: String): String {
-            return rawUrl.trim()
+            val cleaned = rawUrl.trim()
                 .substringBefore('#')
                 .substringBefore('?')
                 .trimEnd('/')
+            val schemeIdx = cleaned.indexOf("://")
+            if (schemeIdx <= 0) return cleaned
+            val hostStart = schemeIdx + 3
+            val pathStart = cleaned.indexOf('/', hostStart)
+            return if (pathStart < 0) {
+                cleaned.lowercase()
+            } else {
+                // Lowercase only scheme+host; TikTok short-link paths (e.g. ZSN12345) are case-sensitive.
+                cleaned.substring(0, pathStart).lowercase() + cleaned.substring(pathStart)
+            }
         }
     }
 
@@ -109,7 +119,12 @@ class VaultRepository(private val rootDir: File) {
     @Synchronized
     fun saveUrlIdCache(cache: Map<String, String>) {
         runCatching {
-            urlIdCacheFile.writeText(gson.toJson(cache))
+            val tmp = File(vaultDir, "url_id_cache.json.tmp")
+            tmp.writeText(gson.toJson(cache))
+            if (!tmp.renameTo(urlIdCacheFile)) {
+                tmp.copyTo(urlIdCacheFile, overwrite = true)
+                tmp.delete()
+            }
         }
     }
 

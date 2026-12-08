@@ -132,7 +132,8 @@ class DownloadFragment : Fragment() {
                     val savedIds = repo.getActiveIdSet()
                     val savedSourceUrls = repo.getActiveSourceUrlSet()
                     val urlIdCache = repo.loadUrlIdCache()
-                    val filtered = links.filter { rawUrl ->
+                    val deduped = links.distinctBy { VaultRepository.normalizeCacheKey(it) }
+                    val filtered = deduped.filter { rawUrl ->
                         val urlId = LinkExtractor.extractVideoId(rawUrl)
                         val normKey = VaultRepository.normalizeCacheKey(rawUrl)
                         val cachedId = urlIdCache[normKey]
