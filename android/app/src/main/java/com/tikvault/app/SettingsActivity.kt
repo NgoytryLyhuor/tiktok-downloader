@@ -133,6 +133,7 @@ class SettingsActivity : AppCompatActivity() {
         }
 
         binding.checkUpdateBtn.setOnClickListener { checkForAppUpdate() }
+        bindVersionInfo()
 
         val wifiOnly = prefs.getBoolean(KEY_WIFI_ONLY, false)
         binding.wifiOnlySwitch.isChecked = wifiOnly
@@ -169,25 +170,66 @@ class SettingsActivity : AppCompatActivity() {
         """.trimIndent()
 
         binding.settingsChangelogText.text = """
-            v1.3.0 (Latest)
-            • Redesigned clean mobile UX/UI with Dark & Light mode toggle.
-            • Moved Changelog & Backup/Restore into Settings (⚙) so the bottom bar stays clean with 3 core tabs.
-            • Added live Progress Bar & counter when Backing up or Restoring .zip vaults.
+            v1.4.0 build 48+ (2026-12-08) - Current
+            - Version info: Settings now shows app version name + build number inside the APK.
+            - Stability fix: resolved Download screen build crash ("unresolved b references") and restored APK build.
+            - Feed fix: deleting a video no longer leaves a black screen; next video reattaches/plays safely.
+            - Download fix: TXT picker fallback added (OpenDocument -> GetContent) and real error shown instead of false "no file picker".
+            - Download fix: app reattaches to running background download job after reopen (notification/UI stay in sync).
+            - Smoothness: Saved library loads off main thread; search is debounced (less lag while typing).
+            - Smoothness: download progress/notification updates throttled to reduce UI churn.
+            - Performance: faster big-batch imports with pre-scan (skip already-saved/known links before queueing).
+            - Performance: persistent sourceUrl -> videoId cache so re-uploaded TXT lists skip faster next time.
+            - Performance: dedupe repeated links during pre-scan.
+            - Data safety: atomic URL-cache save (temp file + rename).
+            - Data saving: HTTP Range resume for interrupted downloads (.part) to avoid re-downloading from 0.
 
-            v1.2.2
-            • Simplified Watch Feed top bar with Random: ON/OFF toggle; removed Share buttons.
+            v1.0.0 build 45
+            - Android CI build fix (compile stability after smoothness patch).
 
-            v1.2.1
-            • Unobstructed Watch Feed on Oppo Find X6 + PHOTO slide viewer.
+            v1.0.0 build 44
+            - Smoothness pass: UI/background handling improvements for library, download progress, and feed playback.
 
-            v1.2.0
-            • Grid/List toggle, Bulk Select, Sort, Queue Dashboard, Retry Failed, Playback Resume, and full-screen Avatar viewer.
+            v1.0.0 build 39
+            - Feed UI polish: improved feed button layout and added Delete action in Feed.
 
-            v1.1.0 / v1.0.0
-            • 7-day Trash, Seek Bar, double-tap heart, @username WebView grabber, WorkManager screen-off downloads, and Share Target.
+            v1.0.0 build 38
+            - Multi-photo swipe in feed, Wi-Fi only downloads option, and Empty Trash Now.
+
+            v1.0.0 build 35-36
+            - 15-feature batch: retry/cancel/queue status, photo/carousel support, thumbnails/grid/list, bulk actions/export/share,
+              sort/filters, avatar dedupe, playback resume, shuffle/auto-next, zip-slip guard, backup metadata parity,
+              grabber reliability, watermark honesty, stable signing/versioning setup.
+
+            v1.0.0 build 33-34
+            - Feed UI declutter (caption toggle) and OPPO/edge-to-edge inset handling fixes.
+
+            v1.0.0 build 32
+            - Android CI setup fix (GitHub Actions build pipeline).
+
+            v1.0.0 build 31
+            - Parallel 4x download speed test build.
+
+            v1.0.0 build 28-30
+            - Package name refactor (com.example -> com.tikvault), launcher icon, and Play Store/internal testing setup.
+
+            v1.0.0 build 27 and earlier
+            - Initial TikVault app foundation: download queue, offline vault, feed/player, browser grabber, backup/restore, settings.
         """.trimIndent()
 
         refreshSummary()
+    }
+
+    private fun bindVersionInfo() {
+        val pkgInfo = runCatching { packageManager.getPackageInfo(packageName, 0) }.getOrNull()
+        val versionName = pkgInfo?.versionName ?: "1.0.0"
+        val versionCode = if (android.os.Build.VERSION.SDK_INT >= 28) {
+            pkgInfo?.longVersionCode ?: 0L
+        } else {
+            @Suppress("DEPRECATION")
+            (pkgInfo?.versionCode ?: 0).toLong()
+        }
+        binding.settingsVersionText.text = "Version $versionName (build $versionCode) • ${packageName}"
     }
 
     private fun checkForAppUpdate() {

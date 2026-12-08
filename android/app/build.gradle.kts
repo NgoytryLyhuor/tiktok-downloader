@@ -38,7 +38,7 @@ android {
         // Auto-increment from the GitHub Actions run number; local builds fall back to 2.
         // Keep this independent of signing config / workflow files.
         versionCode = 2 + (System.getenv("GITHUB_RUN_NUMBER")?.toIntOrNull() ?: 0)
-        versionName = "1.0.0"
+        versionName = "1.4.0"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         resourceConfigurations += listOf("en")
         ndk {

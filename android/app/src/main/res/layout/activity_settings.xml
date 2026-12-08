@@ -285,10 +285,19 @@
                         android:textStyle="bold" />
 
                     <TextView
-                        android:id="@+id/updateStatusText"
+                        android:id="@+id/settingsVersionText"
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
                         android:layout_marginTop="4dp"
+                        android:text="Version"
+                        android:textColor="@color/text_muted"
+                        android:textSize="12sp" />
+
+                    <TextView
+                        android:id="@+id/updateStatusText"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="2dp"
                         android:text="Check GitHub for newer APK builds"
                         android:textColor="@color/text_muted"
                         android:textSize="12sp" />
