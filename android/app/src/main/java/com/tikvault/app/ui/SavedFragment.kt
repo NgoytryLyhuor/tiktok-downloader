@@ -18,6 +18,8 @@ import coil.load
 import coil.transform.CircleCropTransformation
 import com.tikvault.app.FeedActivity
 import com.tikvault.app.data.PublicStorageHelper
+import com.tikvault.app.data.SavedFilter
+import com.tikvault.app.data.SortMode
 import com.tikvault.app.data.VaultRepository
 import com.tikvault.app.data.VideoItem
 import com.tikvault.app.databinding.DialogProfileBinding
@@ -33,15 +35,6 @@ class SavedFragment : Fragment() {
 
     private val searchHandler = android.os.Handler(android.os.Looper.getMainLooper())
     private var searchRunnable: Runnable? = null
-
-    private enum class SortMode(val label: String) {
-        NEWEST("Newest"),
-        OLDEST("Oldest"),
-        AUTHOR("Author"),
-        LARGEST("Largest");
-
-        fun next(): SortMode = values()[(ordinal + 1) % values().size]
-    }
 
     private var _binding: FragmentSavedBinding? = null
     private val binding get() = _binding!!
@@ -202,21 +195,21 @@ class SavedFragment : Fragment() {
         binding.favOnlyBtn.setOnClickListener {
             trashMode = false
             favOnly = !favOnly
-            applyFilters()
+            applyFilters(scrollToTop = true)
         }
 
         binding.trashToggleBtn.setOnClickListener {
             trashMode = !trashMode
             if (trashMode) favOnly = false
             adapter.setSelectionMode(false)
-            applyFilters()
+            applyFilters(scrollToTop = true)
         }
 
         binding.searchSavedInput.addTextChangedListener(object : TextWatcher {
             override fun beforeTextChanged(s: CharSequence?, start: Int, count: Int, after: Int) {}
             override fun onTextChanged(s: CharSequence?, start: Int, before: Int, count: Int) {
                 searchRunnable?.let { searchHandler.removeCallbacks(it) }
-                val r = Runnable { if (_binding != null) applyFilters() }
+                val r = Runnable { if (_binding != null) applyFilters(scrollToTop = true) }
                 searchRunnable = r
                 searchHandler.postDelayed(r, 180L)
             }
@@ -227,7 +220,7 @@ class SavedFragment : Fragment() {
         binding.sortBtn.setOnClickListener {
             sortMode = sortMode.next()
             binding.sortBtn.text = "Sort: ${sortMode.label}"
-            applyFilters()
+            applyFilters(scrollToTop = true)
         }
 
         binding.viewToggleBtn.setOnClickListener {
@@ -306,31 +299,32 @@ class SavedFragment : Fragment() {
         binding.trashToggleBtn.text = "Trash (${trashItems.size})"
     }
 
-    private fun applyFilters() {
+    private fun applyFilters(scrollToTop: Boolean = false) {
         if (_binding == null) return
-        val q = binding.searchSavedInput.text?.toString()?.trim()?.lowercase().orEmpty()
+        val q = binding.searchSavedInput.text?.toString().orEmpty()
         val base = if (trashMode) trashItems else activeItems
-        val sorted = when (sortMode) {
-            SortMode.NEWEST -> base.sortedByDescending { it.savedAt }
-            SortMode.OLDEST -> base.sortedBy { it.savedAt }
-            SortMode.AUTHOR -> base.sortedWith(
-                compareBy<VideoItem> { it.author.lowercase(Locale.ROOT) }.thenByDescending { it.savedAt }
-            )
-            SortMode.LARGEST -> base.sortedByDescending { it.sizeBytes }
-        }
-        filteredItems = sorted.filter { item ->
-            if (!trashMode && favOnly && !item.favorite) return@filter false
-            if (q.isNotBlank()) {
-                val hay = "${item.author} ${item.nickname} ${item.title}".lowercase()
-                if (!hay.contains(q)) return@filter false
-            }
-            true
-        }
+        filteredItems = SavedFilter.apply(base, trashMode, favOnly, q, sortMode)
         binding.favOnlyBtn.alpha = if (favOnly) 1.0f else 0.5f
         binding.trashToggleBtn.alpha = if (trashMode) 1.0f else 0.6f
         binding.watchFeedBtn.isEnabled = !trashMode && filteredItems.isNotEmpty()
         binding.clearVaultBtn.text = if (trashMode) "Empty" else "Clear"
         adapter.submitList(filteredItems, trashMode)
+        if (filteredItems.isEmpty()) {
+            binding.savedEmptyText.visibility = View.VISIBLE
+            binding.savedEmptyText.text = when {
+                q.isNotBlank() -> "No matches for \"${q.trim()}\"."
+                trashMode -> "Trash is empty."
+                favOnly -> "No favorite videos yet."
+                else -> "No saved videos yet."
+            }
+        } else {
+            binding.savedEmptyText.visibility = View.GONE
+        }
+        if (scrollToTop && filteredItems.isNotEmpty()) {
+            binding.savedRecycler.post {
+                if (_binding != null) binding.savedRecycler.scrollToPosition(0)
+            }
+        }
         updateSelectionUi()
     }
 
