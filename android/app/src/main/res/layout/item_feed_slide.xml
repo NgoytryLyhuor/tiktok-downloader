@@ -124,14 +124,17 @@
 
             <com.google.android.material.button.MaterialButton
                 android:id="@+id/feedInfoBtn"
-                style="@style/Widget.Material3.Button.OutlinedButton"
+                style="@style/TikVault.OutlinedButton"
                 android:layout_width="wrap_content"
-                android:layout_height="26dp"
+                android:layout_height="32dp"
+                android:insetTop="0dp"
+                android:insetBottom="0dp"
                 android:minWidth="0dp"
-                android:paddingHorizontal="8dp"
+                android:paddingHorizontal="10dp"
+                android:paddingVertical="0dp"
                 android:text="Caption"
                 android:textColor="#DDDDDD"
-                android:textSize="10sp" />
+                android:textSize="11sp" />
         </LinearLayout>
 
         <TextView

@@ -127,6 +127,30 @@ class FeedActivity : AppCompatActivity() {
             updateTopLike(fav)
         }
 
+        binding.feedDeleteBtn.setOnClickListener {
+            val item = items.getOrNull(currentIdx) ?: return@setOnClickListener
+            AlertDialog.Builder(this)
+                .setTitle("Move to Trash?")
+                .setMessage("Move this post by ${item.author} to Trash? (Auto-deletes after 7 days)")
+                .setPositiveButton("Delete") { _, _ ->
+                    repo.softDelete(item.id)
+                    val removePos = currentIdx
+                    items.removeAt(removePos)
+                    originalItems = originalItems.filterNot { it.id == item.id }
+                    Toast.makeText(this, "Moved to Trash", Toast.LENGTH_SHORT).show()
+                    if (items.isEmpty()) {
+                        finish()
+                    } else {
+                        adapter.notifyDataSetChanged()
+                        val nextPos = removePos.coerceAtMost(items.lastIndex)
+                        binding.feedPager.setCurrentItem(nextPos, false)
+                        playAt(nextPos)
+                    }
+                }
+                .setNegativeButton("Cancel", null)
+                .show()
+        }
+
         binding.feedPager.post { playAt(startIdx) }
     }
 
