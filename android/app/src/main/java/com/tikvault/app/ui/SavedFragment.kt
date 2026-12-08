@@ -346,11 +346,18 @@ class SavedFragment : Fragment() {
     private fun bulkFavorite() {
         val selected = adapter.selectedItems()
         if (selected.isEmpty()) return
-        selected.forEach { item ->
-            if (!item.favorite) repo.toggleFavorite(item.id)
+        val targetIds = selected.filter { !it.favorite }.map { it.id }.toSet()
+        if (targetIds.isNotEmpty()) {
+            activeItems = activeItems.map { if (targetIds.contains(it.id)) it.copy(favorite = true) else it }
         }
+        adapter.setSelectionMode(false)
+        applyFilters()
         Toast.makeText(requireContext(), "Favorited ${selected.size} video(s)", Toast.LENGTH_SHORT).show()
-        reloadVault()
+        if (targetIds.isNotEmpty()) {
+            viewLifecycleOwner.lifecycleScope.launch(Dispatchers.IO) {
+                targetIds.forEach { repo.toggleFavorite(it) }
+            }
+        }
     }
 
     private fun bulkDelete() {
@@ -368,11 +375,23 @@ class SavedFragment : Fragment() {
             .setTitle(title)
             .setMessage(message)
             .setPositiveButton(positive) { _, _ ->
-                selected.forEach { item ->
-                    if (deletingForever) repo.deleteForever(item.id) else repo.softDelete(item.id)
+                val targetIds = selected.map { it.id }.toSet()
+                val now = System.currentTimeMillis()
+                if (deletingForever) {
+                    trashItems = trashItems.filterNot { targetIds.contains(it.id) }
+                } else {
+                    val moved = activeItems.filter { targetIds.contains(it.id) }.map { it.copy(deletedAt = now) }
+                    activeItems = activeItems.filterNot { targetIds.contains(it.id) }
+                    trashItems = moved + trashItems
                 }
                 adapter.setSelectionMode(false)
-                reloadVault()
+                updateStatsHeader()
+                applyFilters()
+                viewLifecycleOwner.lifecycleScope.launch(Dispatchers.IO) {
+                    targetIds.forEach { id ->
+                        if (deletingForever) repo.deleteForever(id) else repo.softDelete(id, now)
+                    }
+                }
             }
             .setNegativeButton("Cancel", null)
             .show()
@@ -386,7 +405,7 @@ class SavedFragment : Fragment() {
         }
         val lines = selected.mapNotNull { item ->
             item.sourceUrl.trim().takeIf { url ->
-                url.isNotBlank() && url.contains("tiktok.com", ignoreCase = true)
+                url.isNotBlank() && (url.contains("tiktok.com", ignoreCase = true) || url.contains("tiktokv.com", ignoreCase = true))
             }
         }
         if (lines.isEmpty()) {

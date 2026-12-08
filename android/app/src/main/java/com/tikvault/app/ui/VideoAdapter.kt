@@ -56,19 +56,20 @@ class VideoAdapter(
     }
 
     override fun getItemId(position: Int): Long {
-        val id = items[position].id
-        return (if (gridMode) "g_" else "l_").plus(id).hashCode().toLong()
+        val base = items[position].id.toLongOrNull() ?: items[position].id.hashCode().toLong()
+        return if (gridMode) base xor 0x5A5A5A5AL else base
     }
 
     fun submitList(list: List<VideoItem>, isTrash: Boolean) {
         val oldList = items
         val oldTrash = trashMode
+        val oldSelectionMode = selectionMode
         items = list
         trashMode = isTrash
         val validIds = list.map { it.id }.toSet()
         selectedIds.retainAll(validIds)
         if (selectionMode && selectedIds.isEmpty()) selectionMode = false
-        if (oldTrash != isTrash || oldList.isEmpty()) {
+        if (oldTrash != isTrash || oldList.isEmpty() || oldSelectionMode != selectionMode) {
             notifyDataSetChanged()
         } else {
             val diff = DiffUtil.calculateDiff(object : DiffUtil.Callback() {
@@ -102,10 +103,15 @@ class VideoAdapter(
     fun isSelectionMode(): Boolean = selectionMode
 
     fun toggleSelection(item: VideoItem) {
+        val oldSelectionMode = selectionMode
         if (!selectedIds.remove(item.id)) selectedIds.add(item.id)
         if (selectedIds.isEmpty()) selectionMode = false
-        val idx = items.indexOfFirst { it.id == item.id }
-        if (idx >= 0) notifyItemChanged(idx) else notifyDataSetChanged()
+        if (oldSelectionMode != selectionMode) {
+            notifyItemRangeChanged(0, items.size)
+        } else {
+            val idx = items.indexOfFirst { it.id == item.id }
+            if (idx >= 0) notifyItemChanged(idx) else notifyDataSetChanged()
+        }
         onSelectionChanged(selectedIds.size)
     }
 
