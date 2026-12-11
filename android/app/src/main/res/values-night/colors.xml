@@ -1,16 +1,16 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <!-- Dark mode (iOS Liquid Glass palette) -->
-    <color name="bg_dark">#090C14</color>
-    <color name="card_dark">#CC161C2B</color>
-    <color name="card_border">#30FFFFFF</color>
-    <color name="glass_top">#D91D2436</color>
-    <color name="glass_bottom">#B8121724</color>
-    <color name="glass_stroke">#2EFFFFFF</color>
-    <color name="glass_bar_bg">#D9131826</color>
-    <color name="text_primary">#F3F6FF</color>
-    <color name="text_muted">#9AA4BF</color>
-    <color name="accent_pink">#FE2C55</color>
-    <color name="accent_cyan">#25F4EE</color>
+    <!-- Xmas Snow Edition (Winter Night & Frosted Ice Glass) -->
+    <color name="bg_dark">#071324</color>
+    <color name="card_dark">#D6122942</color>
+    <color name="card_border">#7A4A7BA7</color>
+    <color name="glass_top">#D9152E4A</color>
+    <color name="glass_bottom">#CC0D2136</color>
+    <color name="glass_stroke">#7A4A7BA7</color>
+    <color name="glass_bar_bg">#EE0B1829</color>
+    <color name="text_primary">#F8FAFC</color>
+    <color name="text_muted">#A8DADC</color>
+    <color name="accent_pink">#E63946</color>
+    <color name="accent_cyan">#A8DADC</color>
     <color name="danger_red">#EF4444</color>
 </resources>

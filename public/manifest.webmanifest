@@ -4,8 +4,8 @@
   "description": "Private mobile-friendly TikTok downloader with offline in-app video library",
   "start_url": "/",
   "display": "standalone",
-  "background_color": "#0b0d14",
-  "theme_color": "#fe2c55",
+  "background_color": "#071324",
+  "theme_color": "#e63946",
   "orientation": "portrait-primary",
   "icons": [
     {

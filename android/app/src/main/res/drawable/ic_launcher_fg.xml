@@ -1,20 +1,81 @@
+<?xml version="1.0" encoding="utf-8"?>
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:aapt="http://schemas.android.com/aapt"
     android:width="108dp"
     android:height="108dp"
     android:viewportWidth="108"
     android:viewportHeight="108">
+
+    <!-- Deep Winter Night Squircle Base -->
     <path
-        android:fillColor="#0B0D14"
-        android:pathData="M0,0h108v108h-108z" />
+        android:pathData="M24,6 L84,6 C94,6 102,14 102,24 L102,84 C102,94 94,102 84,102 L24,102 C14,102 6,94 6,84 L6,24 C6,14 14,6 24,6 Z">
+        <aapt:attr name="android:fillColor">
+            <gradient
+                android:endX="96"
+                android:endY="96"
+                android:startX="12"
+                android:startY="12"
+                android:type="linear">
+                <item android:color="#193A5C" android:offset="0" />
+                <item android:color="#081526" android:offset="1" />
+            </gradient>
+        </aapt:attr>
+    </path>
+
+    <!-- Subtle Ice Rim -->
     <path
-        android:strokeColor="#25F4EE"
-        android:strokeWidth="5"
-        android:strokeLineCap="round"
-        android:strokeLineJoin="round"
-        android:pathData="M54,28 L54,66 M54,66 L39,51 M54,66 L69,51" />
+        android:pathData="M24,7 L84,7 C93.4,7 101,14.6 101,24 L101,84 C101,93.4 93.4,101 84,101 L24,101 C14.6,101 7,93.4 7,84 L7,24 C7,14.6 14.6,7 24,7 Z"
+        android:strokeColor="#665C8EBF"
+        android:strokeWidth="1.5" />
+
+    <!-- Soft Snow Dots & Gold Sparkles -->
+    <path android:fillColor="#BFFFFFFF" android:pathData="M18,22 m-2,0 a2,2 0 1,0 4,0 a2,2 0 1,0 -4,0" />
+    <path android:fillColor="#99FFFFFF" android:pathData="M88,82 m-2.2,0 a2.2,2.2 0 1,0 4.4,0 a2.2,2.2 0 1,0 -4.4,0" />
+    <path android:fillColor="#88FFFFFF" android:pathData="M16,74 m-1.6,0 a1.6,1.6 0 1,0 3.2,0 a1.6,1.6 0 1,0 -3.2,0" />
+    <path android:fillColor="#F4C95D" android:pathData="M22,36 L23.5,39.5 L27,41 L23.5,42.5 L22,46 L20.5,42.5 L17,41 L20.5,39.5 Z" />
+    <path android:fillColor="#F4C95D" android:pathData="M85,68 L86,70.5 L88.5,71.5 L86,72.5 L85,75 L84,72.5 L81.5,71.5 L84,70.5 Z" />
+
+    <!-- Subtle TikTok Cyan Glow -->
     <path
-        android:strokeColor="#FE2C55"
-        android:strokeWidth="5"
-        android:strokeLineCap="round"
-        android:pathData="M32,78 L76,78" />
+        android:fillColor="#3825F4EE"
+        android:pathData="M30,35 L76,35 C82.6,35 88,40.4 88,47 L88,71 C88,77.6 82.6,83 76,83 L30,83 C23.4,83 18,77.6 18,71 L18,47 C18,40.4 23.4,35 30,35 Z" />
+
+    <!-- Glossy Cranberry Red Badge -->
+    <path
+        android:pathData="M31,34 L77,34 C83.6,34 89,39.4 89,46 L89,70 C89,76.6 83.6,82 77,82 L31,82 C24.4,82 19,76.6 19,70 L19,46 C19,39.4 24.4,34 31,34 Z">
+        <aapt:attr name="android:fillColor">
+            <gradient
+                android:endX="54"
+                android:endY="82"
+                android:startX="54"
+                android:startY="34"
+                android:type="linear">
+                <item android:color="#FF4B5C" android:offset="0" />
+                <item android:color="#C4192A" android:offset="1" />
+            </gradient>
+        </aapt:attr>
+    </path>
+
+    <!-- Soft Ice-Blue Snow Shadow & Fluffy White Snow Cap -->
+    <path
+        android:fillColor="#D4ECFF"
+        android:pathData="M21,42 C21,36 26,33 34,33 L74,33 C82,33 87,36 87,42 C87,45 84,47 80,45 C77,43.5 74,47 71,48 C68,49 65,45 61,45 C57,45 54,50 50,50 C46,50 44,44 39,44 C34,44 31,48 27,47 C23,46 21,45 21,42 Z" />
+    <path
+        android:fillColor="#FFFFFF"
+        android:pathData="M20,40 C19.5,33 25,29 33,29.5 C37,27.5 43,27.5 47,29.5 C52,27 59,27 63,29.5 C68,28 74,28.5 78,30.5 C84,31 88,35 87,40 C85,43 81,43 78,41 C75,39.5 72,44 69,44 C66,44 64,40 60,40 C56,40 53,46 49,46 C45,46 43,40 38,40 C34,40 31,44 27,43 C23,42 20.5,42 20,40 Z" />
+
+    <!-- Tilted Cozy Santa Hat -->
+    <path android:fillColor="#E63946" android:pathData="M62,32 C64,20 73,13 84,15 C88,16 90,19 88,22 C85,21 82,23 81,27 L83,34 Z" />
+    <path android:fillColor="#FFFFFF" android:pathData="M59,31 C59,28.5 61,27 64,27 L84,29 C86.5,29.3 88,31.5 87.5,34 C87,36.2 84.8,37.5 82.5,37.2 L63,35 C60.5,34.7 59,33 59,31 Z" />
+    <path android:fillColor="#FFFFFF" android:pathData="M89,22 m-4.5,0 a4.5,4.5 0 1,0 9,0 a4.5,4.5 0 1,0 -9,0" />
+
+    <!-- Crisp White Download Arrow -->
+    <path
+        android:fillColor="#FFFFFF"
+        android:pathData="M50,51 C50,49.3 51.3,48 53,48 L55,48 C56.7,48 58,49.3 58,51 L58,60 L63.5,60 C65.2,60 66.1,62 64.9,63.3 L55.5,73.3 C54.7,74.2 53.3,74.2 52.5,73.3 L43.1,63.3 C41.9,62 42.8,60 44.5,60 L50,60 Z" />
+
+    <!-- Cute Holly Leaves & Gold Berry -->
+    <path android:fillColor="#388E5C" android:pathData="M18,79 C21,75 26,75 28,79 C24,82 20,82 18,79 Z" />
+    <path android:fillColor="#2D6A4F" android:pathData="M24,83 C27,79 32,79 34,83 C30,86 26,86 24,83 Z" />
+    <path android:fillColor="#F4C95D" android:pathData="M24,79 m-2.5,0 a2.5,2.5 0 1,0 5,0 a2.5,2.5 0 1,0 -5,0" />
 </vector>

@@ -1,12 +1,49 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
   <defs>
-    <linearGradient id="g" x1="0" y1="0" x2="1" y2="1">
-      <stop offset="0%" stop-color="#fe2c55"/>
-      <stop offset="100%" stop-color="#25f4ee"/>
+    <linearGradient id="sky" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#193A5C"/>
+      <stop offset="100%" stop-color="#081526"/>
+    </linearGradient>
+    <linearGradient id="badge" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#FF4B5C"/>
+      <stop offset="100%" stop-color="#C4192A"/>
     </linearGradient>
   </defs>
-  <rect width="512" height="512" rx="112" fill="#0b0d14"/>
-  <rect x="24" y="24" width="464" height="464" rx="96" fill="none" stroke="url(#g)" stroke-width="16"/>
-  <path d="M256 128v180m0 0-72-72m72 72 72-72" fill="none" stroke="#ffffff" stroke-width="34" stroke-linecap="round" stroke-linejoin="round"/>
-  <path d="M144 368h224" fill="none" stroke="url(#g)" stroke-width="34" stroke-linecap="round"/>
+  <!-- Deep Winter Night Squircle -->
+  <rect width="512" height="512" rx="116" fill="url(#sky)"/>
+  <rect x="8" y="8" width="496" height="496" rx="110" fill="none" stroke="#5C8EBF" stroke-opacity="0.45" stroke-width="6"/>
+
+  <!-- Soft Snow Dots & Gold Sparkles -->
+  <circle cx="88" cy="108" r="10" fill="#FFFFFF" opacity="0.8"/>
+  <circle cx="420" cy="390" r="11" fill="#FFFFFF" opacity="0.7"/>
+  <circle cx="76" cy="352" r="8" fill="#FFFFFF" opacity="0.6"/>
+  <circle cx="434" cy="268" r="7" fill="#A8DADC" opacity="0.7"/>
+  <path d="M104 170 L111 187 L128 194 L111 201 L104 218 L97 201 L80 194 L97 187 Z" fill="#F4C95D"/>
+  <path d="M402 322 L407 334 L419 339 L407 344 L402 356 L397 344 L385 339 L397 334 Z" fill="#F4C95D"/>
+
+  <!-- Subtle TikTok Cyan Glow Behind Badge -->
+  <rect x="88" y="164" width="332" height="226" rx="56" fill="#25F4EE" opacity="0.22"/>
+
+  <!-- Glossy Cranberry Red Badge -->
+  <rect x="92" y="162" width="328" height="226" rx="56" fill="url(#badge)"/>
+
+  <!-- Ice-Blue Snow Shadow -->
+  <path d="M100 198 C100 170 124 156 160 156 L352 156 C388 156 412 170 412 198 C412 214 396 222 378 214 C364 206 350 222 336 228 C322 232 308 214 290 214 C272 214 256 238 238 238 C220 238 208 210 186 210 C164 210 148 228 130 224 C112 218 100 214 100 198 Z" fill="#D4ECFF"/>
+
+  <!-- Fluffy White Snow Cap -->
+  <path d="M96 190 C94 156 120 138 156 140 C176 130 204 130 222 140 C246 128 280 128 298 140 C322 132 350 136 370 144 C398 148 416 166 412 190 C402 204 384 204 370 194 C356 186 340 208 326 208 C312 208 302 190 284 190 C266 190 250 218 232 218 C214 218 204 190 180 190 C162 190 148 208 130 204 C110 198 98 198 96 190 Z" fill="#FFFFFF"/>
+
+  <!-- Tilted Cozy Santa Hat -->
+  <path d="M294 150 C304 94 346 62 398 72 C416 76 426 90 416 104 C402 100 388 108 384 128 L394 160 Z" fill="#E63946"/>
+  <rect x="278" y="132" width="138" height="40" rx="20" transform="rotate(7 347 152)" fill="#FFFFFF"/>
+  <circle cx="422" cy="104" r="22" fill="#FFFFFF"/>
+
+  <!-- Crisp White Download Arrow -->
+  <path d="M256 230 V318 M256 318 L206 268 M256 318 L306 268" fill="none" stroke="#FFFFFF" stroke-width="30" stroke-linecap="round" stroke-linejoin="round"/>
+  <path d="M188 348 H324" fill="none" stroke="#FFFFFF" stroke-opacity="0.9" stroke-width="18" stroke-linecap="round"/>
+
+  <!-- Cute Holly Leaves & Gold Berry -->
+  <path d="M86 374 C100 356 124 356 132 374 C114 388 94 388 86 374 Z" fill="#388E5C"/>
+  <path d="M114 392 C128 374 152 374 160 392 C142 406 122 406 114 392 Z" fill="#2D6A4F"/>
+  <circle cx="114" cy="374" r="12" fill="#F4C95D"/>
 </svg>
