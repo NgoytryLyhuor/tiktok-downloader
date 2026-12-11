@@ -1,18 +1,31 @@
-# TikVault — Private TikTok Downloader & Offline Vault
+# 🎄 TikVault — Xmas Snow Edition (TikTok Downloader & Offline Vault)
 
 [![Build Android APK](https://github.com/NgoytryLyhuor/tiktok-downloader/actions/workflows/build-apk.yml/badge.svg)](https://github.com/NgoytryLyhuor/tiktok-downloader/actions/workflows/build-apk.yml)
 
-**TikVault** is a fast, private TikTok downloader and offline media vault built for **Android** and **Web (PWA)**. Saved videos and photo carousels live inside private app/browser storage — **never** in your phone's public Gallery.
+**TikVault** is a fast, private TikTok downloader and offline media vault built for **Android** and **Web (PWA)** — now dressed in the **Xmas Snow Edition** with a cute Santa-hat logo, twinkling fairy lights, snow-dusted pine trees, and smooth 60fps snowfall. Saved videos and photo carousels live inside private app/browser storage — **never** in your phone's public Gallery.
 
-- **Web PWA (`public/`):** [https://private-tiktok-downloader.vercel.app](https://private-tiktok-downloader.vercel.app) (IndexedDB offline vault)
-- **Android App (`android/`):** Native Kotlin app with background screen-off downloads, ExoPlayer vertical feed, and iOS Liquid Glass UI
+- **Web PWA (`public/`):** [https://private-tiktok-downloader.vercel.app](https://private-tiktok-downloader.vercel.app) (IndexedDB offline vault + Canvas snowfall)
+- **Android App (`android/`):** Native Kotlin app with background screen-off downloads, ExoPlayer vertical feed, and Xmas frosted-glass UI
 - **Serverless API (`api/`):** Vercel endpoints with rate-limit retry, `12s`–`30s` timeouts, and SSRF protection
 
 > Use this project only for content you own or have permission to download. Respect TikTok's terms and local copyright laws.
 
 ---
 
+## ✨ Xmas Snow Edition Showcase
+
+| Cute Logo & Palette | Download Screen | Saved Private Vault |
+| :---: | :---: | :---: |
+| <img src="docs/images/xmas-logo.png" width="220" alt="TikVault Xmas Snow Logo" /> | <img src="docs/images/download-screen.png" width="220" alt="TikVault Download Screen" /> | <img src="docs/images/vault-screen.png" width="220" alt="TikVault Saved Vault" /> |
+
+---
+
 ## Key Features
+
+### ❄️ Xmas Snow Edition UI & Logo
+- **Animated Winter Wonderland:** 60fps falling snow, crystal snowflakes, aurora & hearth glow, snow-dusted pine trees, and twinkling fairy lights on both **Android** (`XmasSnowBackgroundView`) and **Web PWA** (`#xmasCanvas` + SVG garland).
+- **Cute Xmas Snow Icon:** Winter-night squircle with a cranberry-red & TikTok-cyan badge, melting snow cap, tilted Santa hat, download arrow, and musical note (`public/icon.svg` & `ic_launcher_fg.xml`).
+- **Frosted Winter Glass:** Translucent frosted cards with icy borders and festive cranberry/pine accents.
 
 ### Downloading & Speed
 - **1-Tap `Paste` + `.txt` Upload:** Paste single/multiple links in one tap, share directly from TikTok, or upload large TikTok data-export `.txt` files (`Like_List.txt`, `Favorite_Videos.txt`).
@@ -27,7 +40,6 @@
 - **Multi-Photo Carousel Swipe:** Swipe **left / right** smoothly through all slides of saved photo posts.
 - **Auto-Stop Outside App:** Automatically pauses video and in-app browser playback when leaving the app or switching tabs.
 - **Library Management:** Grid / List toggle, live debounced search, Favorites filter, Sort (`Newest`, `Oldest`, `Author`, `Largest`), Bulk Select, `.txt` link export, and 7-day Trash.
-- **iOS Liquid Glass UI + Smooth Motion:** Lightweight translucent frost cards/bars with `1dp` specular borders, `DiffUtil` updates, and off-main-thread vault/trash operations.
 
 ### Settings (`⚙`) & Backup
 - **Dark / Light Mode** toggle.
@@ -45,8 +57,9 @@
 ├── api/                         # Vercel serverless functions
 │   ├── resolve.js               # TikWM resolver with retry, timeout, and carousel support
 │   └── download.js              # Safe streaming download proxy (SSRF + timeout guards)
-├── public/                      # Web PWA (IndexedDB vault + Service Worker)
+├── public/                      # Web PWA (IndexedDB vault + Service Worker + Xmas Snow UI)
 ├── android/                     # Native Android app (Kotlin, Material 3, Media3, WorkManager)
+├── docs/images/                 # Xmas Snow Edition showcase screenshots
 ├── scripts/
 │   └── check_working_links.py   # Resumable CLI checker to filter working vs dead .txt links
 ├── tests/
