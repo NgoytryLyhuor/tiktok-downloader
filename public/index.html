@@ -54,6 +54,15 @@
       pointer-events: none;
       z-index: 1;
     }
+    .xmas-hills {
+      position: fixed;
+      bottom: 0;
+      left: 0;
+      width: 100%;
+      height: 150px;
+      pointer-events: none;
+      z-index: 0;
+    }
     .xmas-bulb {
       animation: xmasTwinkle 2.8s ease-in-out infinite;
       transform-box: fill-box;
@@ -889,6 +898,16 @@
     <circle class="xmas-bulb" cx="505" cy="10" r="5" fill="#52B788"/>
     <circle class="xmas-bulb" cx="620" cy="10" r="5" fill="#E63946"/>
     <circle class="xmas-bulb" cx="735" cy="15" r="5" fill="#F4C95D"/>
+  </svg>
+  <svg class="xmas-hills" viewBox="0 0 800 150" preserveAspectRatio="none" aria-hidden="true">
+    <ellipse cx="220" cy="155" rx="340" ry="75" fill="rgba(27,63,96,0.75)"/>
+    <polygon points="75,62 50,115 100,115" fill="rgba(19,50,77,0.85)"/>
+    <polygon points="75,80 42,135 108,135" fill="rgba(19,50,77,0.85)"/>
+    <polygon points="75,62 63,86 87,86" fill="rgba(255,255,255,0.28)"/>
+    <polygon points="725,58 698,112 752,112" fill="rgba(19,50,77,0.85)"/>
+    <polygon points="725,78 690,135 760,135" fill="rgba(19,50,77,0.85)"/>
+    <polygon points="725,58 712,84 738,84" fill="rgba(255,255,255,0.28)"/>
+    <ellipse cx="560" cy="160" rx="360" ry="70" fill="rgba(224,242,254,0.16)"/>
   </svg>
   <div class="container">
     <header>
